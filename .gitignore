@@ -1,0 +1,24 @@
+# Python virtual environments and caches
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Node dependencies and build folders
+node_modules/
+dist/
+build/
+.eslintcache
+
+# Sensitive local configurations
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# OS files
+.DS_Store
+Thumbs.db

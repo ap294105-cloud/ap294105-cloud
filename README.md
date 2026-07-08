@@ -8,7 +8,7 @@
 
 <div align="center">
 
-[![Portfolio](https://img.shields.io/badge/Check_Out_My_3D_Portfolio-0D1117?style=for-the-badge&logo=react&logoColor=61DAFB&color=6C63FF)](https://your-portfolio-link-here.vercel.app)
+[![Portfolio](https://img.shields.io/badge/Check_Out_My_3D_Portfolio-0D1117?style=for-the-badge&logo=react&logoColor=61DAFB&color=6C63FF)](https://your-portfolio-link-here.netlify.app)
 
 </div>
 

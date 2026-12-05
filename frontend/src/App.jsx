@@ -28,7 +28,7 @@ import EssayGrader from './components/EssayGrader';
 import PomodoroTimer from './components/PomodoroTimer';
 import { MOCK_STUDY_PACKAGE, MOCK_CHAT_REPLY } from './utils/mockData';
 
-const API_BASE = "http://localhost:5000";
+const API_BASE = (import.meta.env.VITE_API_BASE || "http://localhost:5000").replace(/\/+$/, "");
 
 export default function App() {
   const [isDemoMode, setIsDemoMode] = useState(false);
@@ -738,9 +738,9 @@ The general chemical equation representing photosynthesis is:
           )}
 
           <button 
-            className={`btn btn-primary ${(!notes.trim() || loading.isGenerating || isConfigured === false) ? 'btn-disabled' : ''}`}
+            className={`btn btn-primary ${(!notes.trim() || loading.isGenerating || (!isDemoMode && isConfigured === false)) ? 'btn-disabled' : ''}`}
             onClick={handleGenerate}
-            disabled={!notes.trim() || loading.isGenerating || isConfigured === false}
+            disabled={!notes.trim() || loading.isGenerating || (!isDemoMode && isConfigured === false)}
             style={{ width: '100%', padding: '14px 20px' }}
           >
             <Sparkles size={16} />

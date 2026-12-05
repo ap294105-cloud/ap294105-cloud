@@ -6,7 +6,7 @@ export default function Latex({ children, style }) {
   useEffect(() => {
     if (!containerRef.current) return;
 
-    const text = children || '';
+    const text = children == null ? '' : String(children);
     
     // Check if KaTeX library is loaded
     if (!window.katex) {
@@ -15,12 +15,13 @@ export default function Latex({ children, style }) {
     }
 
     // Split text by $$...$$ (block math) and $...$ (inline math)
-    const parts = text.split(/(\$\$[\s\S]+?\$\$|\$.+?\$)/);
+    const parts = text.split(/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/);
     
     containerRef.current.innerHTML = '';
 
     parts.forEach(part => {
-      if (part.startsWith('$$') && part.endsWith('$$')) {
+      if (!part) return;
+      if (part.length >= 4 && part.startsWith('$$') && part.endsWith('$$')) {
         const formula = part.slice(2, -2).trim();
         const blockElement = document.createElement('div');
         blockElement.className = 'katex-block-wrapper';
@@ -33,7 +34,7 @@ export default function Latex({ children, style }) {
           blockElement.textContent = part;
         }
         containerRef.current.appendChild(blockElement);
-      } else if (part.startsWith('$') && part.endsWith('$')) {
+      } else if (part.length >= 2 && part.startsWith('$') && part.endsWith('$')) {
         const formula = part.slice(1, -1).trim();
         const inlineElement = document.createElement('span');
         inlineElement.className = 'katex-inline-wrapper';

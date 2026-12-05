@@ -27,6 +27,18 @@ Welcome to my corner of GitHub! I'm a passionate student and developer navigatin
 
 ---
 
+## 🚀 Featured Projects
+
+| Project | Description | Stack |
+| :--- | :--- | :--- |
+| [**CampusCash**](https://github.com/ap294105-cloud/CampusCash) | Full-stack student personal finance, budgeting, bill splitting, and workbook export PWA | TypeScript, React, Cloudflare Workers, D1 |
+| [**Visage AI Omni**](https://github.com/ap294105-cloud/visage-ai-omni) | Multimodal AI web platform with modern TypeScript architecture | TypeScript, React, Vite |
+| [**Academix**](https://github.com/ap294105-cloud/Academix-School-Management-System-At-Industrial-Grade) | Industrial-grade School Management System for administration, academics, and student workflows | TypeScript, React, Node.js |
+| [**OmniStudy AI**](https://github.com/ap294105-cloud/omnistudy-ai) | AI-powered study suite generating mind maps, flashcards, quizzes, study guides, and essay grading from notes & PDFs | React, Flask, Gemini API, Kotlin |
+| [**WhatsApp Clone**](https://github.com/ap294105-cloud/whatsapp-clone) | Real-time messaging web and mobile clone with modern chat UX | JavaScript, HTML, CSS, Kotlin |
+
+---
+
 ## 🛠️ Tech Stack & Tools
 
 <div align="center">

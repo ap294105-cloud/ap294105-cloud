@@ -73,6 +73,9 @@ export default function App() {
   const [mediaRecorder, setMediaRecorder] = useState(null);
   const [audioChunks, setAudioChunks] = useState([]);
 
+  // Track which course ID has finished loading in state so save effects never overwrite a newly selected notebook with stale state
+  const [loadedCourseId, setLoadedCourseId] = useState(null);
+
   // Sync notebooks metadata
   useEffect(() => {
     localStorage.setItem('study_courses', JSON.stringify(courses));
@@ -104,26 +107,28 @@ export default function App() {
     } catch {
       setChatMessages([]);
     }
+
+    setLoadedCourseId(activeCourseId);
   }, [activeCourseId]);
 
   // Sync state modifications to current active course ID
   useEffect(() => {
-    if (activeCourseId) {
+    if (activeCourseId && loadedCourseId === activeCourseId) {
       localStorage.setItem(`study_notes_${activeCourseId}`, notes);
     }
-  }, [notes, activeCourseId]);
+  }, [notes, activeCourseId, loadedCourseId]);
 
   useEffect(() => {
-    if (activeCourseId) {
+    if (activeCourseId && loadedCourseId === activeCourseId) {
       localStorage.setItem(`study_generated_data_${activeCourseId}`, JSON.stringify(generatedData));
     }
-  }, [generatedData, activeCourseId]);
+  }, [generatedData, activeCourseId, loadedCourseId]);
 
   useEffect(() => {
-    if (activeCourseId) {
+    if (activeCourseId && loadedCourseId === activeCourseId) {
       localStorage.setItem(`study_chat_messages_${activeCourseId}`, JSON.stringify(chatMessages));
     }
-  }, [chatMessages, activeCourseId]);
+  }, [chatMessages, activeCourseId, loadedCourseId]);
 
   // Notebook modifiers
   const handleCreateCourse = () => {
@@ -148,6 +153,7 @@ export default function App() {
     localStorage.removeItem(`study_notes_${idToDelete}`);
     localStorage.removeItem(`study_generated_data_${idToDelete}`);
     localStorage.removeItem(`study_chat_messages_${idToDelete}`);
+    localStorage.removeItem(`study_reviews_${idToDelete}`);
     
     if (activeCourseId === idToDelete) {
       const remaining = courses.filter(c => c.id !== idToDelete);

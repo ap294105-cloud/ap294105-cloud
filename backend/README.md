@@ -29,6 +29,7 @@ python app.py
 
 | Method | Path | Description |
 | :--- | :--- | :--- |
+| `GET` | `/api/health` | Lightweight health-check endpoint returning `{"status": "ok"}`. |
 | `GET` | `/api/config-status` | Returns whether `GEMINI_API_KEY` is configured (`configured` / `missing_key`). |
 | `POST` | `/api/generate` | Generates `mindmap`, `flashcards`, `guide`, `quiz`, or `all` from `{ notes, type }`. |
 | `POST` | `/api/chat` | Contextual AI tutor reply from `{ notes, messages: [{ role, content }] }`. |
@@ -43,4 +44,6 @@ python app.py
 All error responses return JSON with an `error` message:
 
 - `400 Bad Request`: Missing/invalid JSON body, missing required fields, unsupported file type, or unconfigured `GEMINI_API_KEY`.
+- `422 Unprocessable Entity`: Uploaded PDF contains no extractable text (e.g., scanned/image-only PDF).
+- `502 Bad Gateway`: Upstream Gemini API returned an empty response.
 - `500 Internal Server Error`: Upstream Gemini API failure or invalid structured JSON output.

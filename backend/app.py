@@ -319,22 +319,27 @@ def parse_pdf():
         return jsonify({"error": "No file part in the request."}), 400
     
     file = request.files['file']
-    if file.filename == '':
+    filename = (file.filename or '').strip()
+    if not filename:
         return jsonify({"error": "No selected file."}), 400
         
-    if not file.filename.lower().endswith('.pdf'):
+    if not filename.lower().endswith('.pdf'):
         return jsonify({"error": "Only PDF files are supported."}), 400
 
     try:
         from pypdf import PdfReader
         reader = PdfReader(file)
-        text = ""
+        text_parts = []
         for page in reader.pages:
             extracted = page.extract_text()
             if extracted:
-                text += extracted + "\n"
+                text_parts.append(extracted)
         
-        return jsonify({"text": text.strip()})
+        text = "\n".join(text_parts).strip()
+        if not text:
+            return jsonify({"error": "No readable text could be extracted from this PDF. It may be scanned or image-only."}), 422
+
+        return jsonify({"text": text})
     except Exception as e:
         return jsonify({"error": f"Failed to parse PDF: {str(e)}"}), 500
 
@@ -408,12 +413,15 @@ def transcribe_audio():
         return jsonify({"error": "No file part in the request."}), 400
     
     file = request.files['file']
-    if file.filename == '':
+    filename = (file.filename or '').strip()
+    if not filename:
         return jsonify({"error": "No selected file."}), 400
 
     try:
         audio_bytes = file.read()
-        mime_type = file.content_type or "audio/wav"
+        if not audio_bytes:
+            return jsonify({"error": "Uploaded audio file is empty."}), 400
+        mime_type = file.content_type or "audio/webm"
         
         prompt = "Transcribe this audio recording into detailed, clear study notes. Organize the transcript with clear headers, key points, and definitions where appropriate so the student can study it."
         
@@ -425,7 +433,10 @@ def transcribe_audio():
             prompt
         ])
         
-        return jsonify({"text": response.text.strip()})
+        transcript = (response.text or "").strip() if hasattr(response, "text") else ""
+        if not transcript:
+            return jsonify({"error": "Could not transcribe any speech from the audio."}), 502
+        return jsonify({"text": transcript})
     except Exception as e:
         import traceback
         traceback.print_exc()

@@ -1,0 +1,46 @@
+# OmniStudy AI — Flask Backend API
+
+Python Flask backend powering study-material generation, PDF extraction, audio transcription, essay grading, and contextual AI tutoring via Google Gemini (`gemini-2.5-flash`).
+
+## Setup
+
+```bash
+cd backend
+python -m venv .venv
+# Windows: .venv\Scripts\activate  |  macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Create a `.env` file in `backend/` (or the project root):
+
+```env
+GEMINI_API_KEY=your_gemini_api_key_here
+PORT=5000
+FLASK_DEBUG=false
+```
+
+Start the server:
+
+```bash
+python app.py
+```
+
+## API Endpoints
+
+| Method | Path | Description |
+| :--- | :--- | :--- |
+| `GET` | `/api/config-status` | Returns whether `GEMINI_API_KEY` is configured (`configured` / `missing_key`). |
+| `POST` | `/api/generate` | Generates `mindmap`, `flashcards`, `guide`, `quiz`, or `all` from `{ notes, type }`. |
+| `POST` | `/api/chat` | Contextual AI tutor reply from `{ notes, messages: [{ role, content }] }`. |
+| `POST` | `/api/parse-pdf` | Extracts plain text from a `multipart/form-data` PDF upload (`file`). |
+| `POST` | `/api/expand-concept` | Expands a mind-map node with 3–5 child sub-concepts from `{ notes, conceptId, conceptLabel }`. |
+| `POST` | `/api/transcribe-audio` | Transcribes an uploaded audio recording (`file`) into structured study notes. |
+| `POST` | `/api/grade-essay` | Grades `{ notes, essayQuestion, essayAnswer }` and returns rubric scores, feedback, and a model answer. |
+| `POST` | `/api/generate-mnemonics` | Generates acronym/phrase mnemonics from `{ notes, terms: string[] }`. |
+
+## Error Responses
+
+All error responses return JSON with an `error` message:
+
+- `400 Bad Request`: Missing/invalid JSON body, missing required fields, unsupported file type, or unconfigured `GEMINI_API_KEY`.
+- `500 Internal Server Error`: Upstream Gemini API failure or invalid structured JSON output.

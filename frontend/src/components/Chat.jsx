@@ -20,59 +20,60 @@ export default function Chat({ messages, onSendMessage, isGenerating }) {
   // Safe markdown to HTML formatter helper
   const renderMarkdown = (text) => {
     if (!text) return '';
-    
-    // Basic escapes
-    let html = text
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
 
-    // Bold (**text**)
-    html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    const formatInline = (segment) => {
+      let out = segment
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+      // Inline Code (`code`)
+      out = out.replace(/`([^`]+)`/g, '<code style="background: rgba(255,255,255,0.06); padding: 2px 4px; border-radius: 4px; font-family: monospace; font-size: 0.85em; color: var(--primary);">$1</code>');
+      // Bold (**text**)
+      out = out.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+      // Italic (*text*)
+      out = out.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+      return out;
+    };
 
-    // Italic (*text*)
-    html = html.replace(/\*(.*?)\*/g, '<em>$1</em>');
+    // Normalize line endings and split blocks on blank lines before inline formatting
+    // so unordered list markers (* item) are not misparsed as italic delimiters.
+    const blocks = String(text).replace(/\r\n?/g, '\n').split(/\n{2,}/);
+    return blocks
+      .map((block) => block.trim())
+      .filter(Boolean)
+      .map((trimmed) => {
+        // Unordered lists
+        if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
+          const items = trimmed.split('\n').map(item => {
+            const content = formatInline(item.replace(/^[-*]\s+/, ''));
+            return `<li style="margin-left: 1.25rem; margin-bottom: 4px; list-style-type: disc;">${content}</li>`;
+          }).join('');
+          return `<ul style="margin-bottom: 12px; display: block;">${items}</ul>`;
+        }
 
-    // Inline Code (`code`)
-    html = html.replace(/`(.*?)`/g, '<code style="background: rgba(255,255,255,0.06); padding: 2px 4px; border-radius: 4px; font-family: monospace; font-size: 0.85em; color: var(--primary);">$1</code>');
+        // Ordered lists
+        if (/^\d+\.\s+/.test(trimmed)) {
+          const items = trimmed.split('\n').map(item => {
+            const content = formatInline(item.replace(/^\d+\.\s+/, ''));
+            return `<li style="margin-left: 1.25rem; margin-bottom: 4px; list-style-type: decimal;">${content}</li>`;
+          }).join('');
+          return `<ol style="margin-bottom: 12px; display: block;">${items}</ol>`;
+        }
 
-    // Process blocks split by double newlines
-    const blocks = html.split('\n\n');
-    return blocks.map((block) => {
-      const trimmed = block.trim();
-      
-      // Unordered lists
-      if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
-        const items = trimmed.split('\n').map(item => {
-          const content = item.replace(/^[-*]\s+/, '');
-          return `<li style="margin-left: 1.25rem; margin-bottom: 4px; list-style-type: disc;">${content}</li>`;
-        }).join('');
-        return `<ul style="margin-bottom: 12px; display: block;">${items}</ul>`;
-      }
+        // Headers
+        if (trimmed.startsWith('### ')) {
+          return `<h4 style="font-size: 1.05rem; font-weight: 700; color: var(--primary); margin: 12px 0 6px 0; font-family: var(--font-heading);">${formatInline(trimmed.replace(/^###\s+/, ''))}</h4>`;
+        }
+        if (trimmed.startsWith('## ')) {
+          return `<h3 style="font-size: 1.15rem; font-weight: 700; color: var(--accent); margin: 16px 0 8px 0; font-family: var(--font-heading);">${formatInline(trimmed.replace(/^##\s+/, ''))}</h3>`;
+        }
+        if (trimmed.startsWith('# ')) {
+          return `<h2 style="font-size: 1.3rem; font-weight: 800; color: #fff; margin: 20px 0 10px 0; font-family: var(--font-heading);">${formatInline(trimmed.replace(/^#\s+/, ''))}</h2>`;
+        }
 
-      // Ordered lists
-      if (/^\d+\.\s+/.test(trimmed)) {
-        const items = trimmed.split('\n').map(item => {
-          const content = item.replace(/^\d+\.\s+/, '');
-          return `<li style="margin-left: 1.25rem; margin-bottom: 4px; list-style-type: decimal;">${content}</li>`;
-        }).join('');
-        return `<ol style="margin-bottom: 12px; display: block;">${items}</ol>`;
-      }
-
-      // Headers
-      if (trimmed.startsWith('### ')) {
-        return `<h4 style="font-size: 1.05rem; font-weight: 700; color: var(--primary); margin: 12px 0 6px 0; font-family: var(--font-heading);">${trimmed.replace(/^###\s+/, '')}</h4>`;
-      }
-      if (trimmed.startsWith('## ')) {
-        return `<h3 style="font-size: 1.15rem; font-weight: 700; color: var(--accent); margin: 16px 0 8px 0; font-family: var(--font-heading);">${trimmed.replace(/^##\s+/, '')}</h3>`;
-      }
-      if (trimmed.startsWith('# ')) {
-        return `<h2 style="font-size: 1.3rem; font-weight: 800; color: #fff; margin: 20px 0 10px 0; font-family: var(--font-heading);">${trimmed.replace(/^#\s+/, '')}</h2>`;
-      }
-
-      // Default paragraph
-      return `<p style="margin-bottom: 12px; line-height: 1.6; display: block;">${trimmed.replace(/\n/g, '<br />')}</p>`;
-    }).join('');
+        // Default paragraph
+        return `<p style="margin-bottom: 12px; line-height: 1.6; display: block;">${formatInline(trimmed).replace(/\n/g, '<br />')}</p>`;
+      }).join('');
   };
 
   return (

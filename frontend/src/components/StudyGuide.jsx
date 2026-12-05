@@ -6,6 +6,7 @@ export default function StudyGuide({ data, notes, apiBase, isDemoMode }) {
   const [activeSpeech, setActiveSpeech] = useState(null);
   const [mnemonics, setMnemonics] = useState([]);
   const [loadingMnemonics, setLoadingMnemonics] = useState(false);
+  const [mnemonicError, setMnemonicError] = useState('');
 
   const MOCK_MNEMONICS = [
     {
@@ -22,10 +23,18 @@ export default function StudyGuide({ data, notes, apiBase, isDemoMode }) {
     }
   ];
 
+  // Reset mnemonics and errors when switching notebooks or regenerating study guide
+  useEffect(() => {
+    setMnemonics([]);
+    setMnemonicError('');
+  }, [data]);
+
   // Cancel speech on unmount
   useEffect(() => {
     return () => {
-      window.speechSynthesis.cancel();
+      if (typeof window !== 'undefined' && window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+      }
     };
   }, []);
 
@@ -40,24 +49,29 @@ export default function StudyGuide({ data, notes, apiBase, isDemoMode }) {
   }
 
   const { summary, keyConcepts = [], bulletPoints = [], studyTips = [] } = data;
+  const summaryText = typeof summary === 'string' ? summary : '';
 
   const toggleSpeak = (text, id) => {
+    const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
+    if (!synth || typeof SpeechSynthesisUtterance === 'undefined') return;
+
     if (activeSpeech === id) {
-      window.speechSynthesis.cancel();
+      synth.cancel();
       setActiveSpeech(null);
     } else {
-      window.speechSynthesis.cancel();
+      synth.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.onend = () => setActiveSpeech(null);
       utterance.onerror = () => setActiveSpeech(null);
       setActiveSpeech(id);
-      window.speechSynthesis.speak(utterance);
+      synth.speak(utterance);
     }
   };
 
   const handleGenerateMnemonics = async () => {
     if (loadingMnemonics || !keyConcepts.length) return;
     setLoadingMnemonics(true);
+    setMnemonicError('');
 
     if (isDemoMode) {
       setTimeout(() => {
@@ -68,18 +82,23 @@ export default function StudyGuide({ data, notes, apiBase, isDemoMode }) {
     }
 
     try {
-      const termsList = keyConcepts.map(c => c.concept);
+      const termsList = keyConcepts.map(c => c?.concept).filter(Boolean);
       const res = await fetch(`${apiBase}/api/generate-mnemonics`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ notes, terms: termsList })
       });
-      if (res.ok) {
-        const data = await res.json();
-        setMnemonics(data);
+      const payload = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(payload?.error || `Failed to generate mnemonics (HTTP ${res.status}).`);
       }
+      if (!Array.isArray(payload)) {
+        throw new Error("Unexpected mnemonic response format from server.");
+      }
+      setMnemonics(payload);
     } catch (e) {
       console.error(e);
+      setMnemonicError(e.message || "Failed to build memory cues.");
     } finally {
       setLoadingMnemonics(false);
     }
@@ -90,7 +109,7 @@ export default function StudyGuide({ data, notes, apiBase, isDemoMode }) {
       <div className="study-guide-layout">
         
         {/* Title / Summary Section */}
-        {summary && (
+        {summaryText && (
           <div className="glass-panel" style={{ padding: '2rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
               <h3 className="guide-section-title" style={{ marginBottom: 0 }}>
@@ -108,7 +127,7 @@ export default function StudyGuide({ data, notes, apiBase, isDemoMode }) {
                 </button>
                 <button 
                   className="mindmap-control-btn" 
-                  onClick={() => toggleSpeak(summary, 'summary')}
+                  onClick={() => toggleSpeak(summaryText, 'summary')}
                   title={activeSpeech === 'summary' ? "Stop Reading" : "Read Summary"}
                   style={{ width: '28px', height: '28px', padding: 0 }}
                 >
@@ -117,7 +136,7 @@ export default function StudyGuide({ data, notes, apiBase, isDemoMode }) {
               </div>
             </div>
             <div className="guide-summary">
-              {summary.split('\n\n').map((paragraph, idx) => (
+              {summaryText.split('\n\n').map((paragraph, idx) => (
                 <p key={idx}><Latex>{paragraph}</Latex></p>
               ))}
             </div>
@@ -186,6 +205,12 @@ export default function StudyGuide({ data, notes, apiBase, isDemoMode }) {
                 )}
               </button>
             </div>
+
+            {mnemonicError && (
+              <p style={{ color: 'var(--danger)', fontSize: '0.85rem', marginTop: '1rem' }}>
+                {mnemonicError}
+              </p>
+            )}
 
             {mnemonics.length > 0 && (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '15px', marginTop: '1.5rem' }}>

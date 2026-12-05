@@ -1,56 +1,65 @@
 import React, { useState, useEffect } from 'react';
 import { Play, Pause, RotateCcw, CheckCircle, Coffee, Brain } from 'lucide-react';
 
+const TIMES = {
+  focus: 1500,       // 25m
+  shortBreak: 300,   // 5m
+  longBreak: 900     // 15m
+};
+
 export default function PomodoroTimer() {
   const [mode, setMode] = useState('focus'); // 'focus', 'shortBreak', 'longBreak'
-  const [secondsLeft, setSecondsLeft] = useState(1500); // 25 min default
+  const [secondsLeft, setSecondsLeft] = useState(TIMES.focus); // 25 min default
   const [isRunning, setIsRunning] = useState(false);
   const [completedSessions, setCompletedSessions] = useState(0);
-
-  // Time constants
-  const TIMES = {
-    focus: 1500,       // 25m
-    shortBreak: 300,   // 5m
-    longBreak: 900     // 15m
-  };
+  const [statusNotice, setStatusNotice] = useState('');
 
   useEffect(() => {
-    let timer = null;
-    if (isRunning && secondsLeft > 0) {
-      timer = setInterval(() => {
-        setSecondsLeft(prev => prev - 1);
-      }, 1000);
-    } else if (secondsLeft === 0) {
-      setIsRunning(false);
-      handleCycleComplete();
-    }
-    return () => clearInterval(timer);
-  }, [isRunning, secondsLeft]);
+    if (!isRunning) return undefined;
 
-  const handleCycleComplete = () => {
-    if (mode === 'focus') {
-      setCompletedSessions(prev => prev + 1);
-      alert("🎉 Focus session complete! Time for a short break.");
-      switchMode('shortBreak');
-    } else {
-      alert("⏱️ Break complete! Ready to focus again?");
-      switchMode('focus');
+    if (secondsLeft <= 0) {
+      setIsRunning(false);
+      if (mode === 'focus') {
+        const nextCompleted = completedSessions + 1;
+        const nextBreak = nextCompleted % 4 === 0 ? 'longBreak' : 'shortBreak';
+        setCompletedSessions(nextCompleted);
+        setStatusNotice(
+          nextBreak === 'longBreak'
+            ? '4 focus sessions complete! Time for a 15-minute long break.'
+            : 'Focus session complete! Time for a 5-minute short break.'
+        );
+        setMode(nextBreak);
+        setSecondsLeft(TIMES[nextBreak]);
+      } else {
+        setStatusNotice('Break complete! Ready for the next focus session.');
+        setMode('focus');
+        setSecondsLeft(TIMES.focus);
+      }
+      return undefined;
     }
-  };
+
+    const timer = setInterval(() => {
+      setSecondsLeft(prev => Math.max(0, prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [isRunning, secondsLeft, mode, completedSessions]);
 
   const switchMode = (newMode) => {
     setIsRunning(false);
     setMode(newMode);
     setSecondsLeft(TIMES[newMode]);
+    setStatusNotice('');
   };
 
   const toggleTimer = () => {
-    setIsRunning(!isRunning);
+    setStatusNotice('');
+    setIsRunning(prev => !prev);
   };
 
   const resetTimer = () => {
     setIsRunning(false);
     setSecondsLeft(TIMES[mode]);
+    setStatusNotice('');
   };
 
   // Formatting helper
@@ -154,6 +163,16 @@ export default function PomodoroTimer() {
             <RotateCcw size={16} /> Reset
           </button>
         </div>
+
+        {/* Completion banner */}
+        {statusNotice && (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', color: 'var(--secondary)', fontSize: '0.9rem', background: 'rgba(16, 185, 129, 0.08)', padding: '10px 16px', borderRadius: '8px', border: '1px solid rgba(16, 185, 129, 0.25)' }}>
+            <span>{statusNotice}</span>
+            <button className="btn btn-secondary" style={{ padding: '2px 8px', fontSize: '0.75rem', minHeight: 'auto' }} onClick={() => setStatusNotice('')}>
+              Dismiss
+            </button>
+          </div>
+        )}
 
         {/* Completion status logs */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-secondary)', fontSize: '0.9rem', background: 'rgba(255,255,255,0.02)', padding: '8px 16px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>

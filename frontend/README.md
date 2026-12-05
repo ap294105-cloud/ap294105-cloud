@@ -1,16 +1,40 @@
-# React + Vite
+# OmniStudy AI — Web Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React + Vite single-page application for **OmniStudy AI**, providing an interactive study workspace powered by the Flask + Gemini backend (or offline Demo Mode).
 
-Currently, two official plugins are available:
+## Features
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Multi-Notebook Workspace**: Create, switch, and persist independent course notebooks in `localStorage`.
+- **Multi-Modal Input**: Paste study notes, upload PDFs (`/api/parse-pdf`), or dictate via microphone (`/api/transcribe-audio`).
+- **Study Guide**: Executive summary, key concepts with KaTeX LaTeX rendering, AI mnemonic builder, text-to-speech, and print support.
+- **Concept Mind Map**: Interactive pan/zoom SVG spanning-tree graph with node deep-dive expansion (`/api/expand-concept`) and tutor handoff.
+- **Spaced-Repetition Flashcards**: 3D flip cards with Anki-style review intervals, due-today filtering, and speech playback.
+- **Practice Quiz & Match Game**: Multiple-choice quiz with explanations and timed term-definition matching game.
+- **AI Tutor Chat & Essay Grader**: Contextual Q&A over uploaded notes and rubric-based essay grading.
+- **Pomodoro Timer**: Focus, short break, and long break timer with completed session tracking.
 
-## React Compiler
+## Getting Started
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+```bash
+npm install
+npm run dev
+```
 
-## Expanding the Oxlint configuration
+### Environment Variables
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `VITE_API_BASE` | `http://localhost:5000` | Base URL for the OmniStudy Flask backend API |
+
+## Scripts
+
+| Command | Description |
+| :--- | :--- |
+| `npm run dev` | Start Vite development server with HMR |
+| `npm run build` | Build production bundle to `dist/` |
+| `npm run preview` | Preview the production build locally |
+| `npm run lint` | Run Oxlint static analysis |
+
+## Demo Mode
+
+Toggle **Demo Mode** in the top header to explore all study tabs using built-in sample data without requiring a running backend or Gemini API key.

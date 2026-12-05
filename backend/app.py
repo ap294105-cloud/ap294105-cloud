@@ -54,6 +54,12 @@ def safe_json_loads(text):
         except Exception:
             raise je
 
+def parse_json_object():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return None, (jsonify({"error": "Request body must be a valid JSON object."}), 400)
+    return data, None
+
 def get_gemini_api_key():
     return (os.environ.get("GEMINI_API_KEY") or "").strip()
 
@@ -80,7 +86,9 @@ def generate():
             "error": "Gemini API key is not configured. Please set the GEMINI_API_KEY in your .env file."
         }), 400
 
-    data = request.get_json() or {}
+    data, err_resp = parse_json_object()
+    if err_resp:
+        return err_resp
     notes = data.get("notes", "").strip()
     gen_type = data.get("type", "").strip()
 
@@ -240,7 +248,9 @@ def chat():
             "error": "Gemini API key is not configured. Please set the GEMINI_API_KEY in your .env file."
         }), 400
 
-    data = request.get_json() or {}
+    data, err_resp = parse_json_object()
+    if err_resp:
+        return err_resp
     notes = data.get("notes", "").strip()
     messages = data.get("messages", [])
 
@@ -319,7 +329,9 @@ def expand_concept():
             "error": "Gemini API key is not configured. Please set the GEMINI_API_KEY in your .env file."
         }), 400
 
-    data = request.get_json() or {}
+    data, err_resp = parse_json_object()
+    if err_resp:
+        return err_resp
     notes = data.get("notes", "").strip()
     concept_id = data.get("conceptId", "").strip()
     concept_label = data.get("conceptLabel", "").strip()
@@ -410,7 +422,9 @@ def grade_essay():
             "error": "Gemini API key is not configured. Please set the GEMINI_API_KEY in your .env file."
         }), 400
 
-    data = request.get_json() or {}
+    data, err_resp = parse_json_object()
+    if err_resp:
+        return err_resp
     notes = data.get("notes", "").strip()
     question = data.get("essayQuestion", "").strip()
     answer = data.get("essayAnswer", "").strip()
@@ -457,7 +471,9 @@ def generate_mnemonics():
     if not client:
         return jsonify({"error": "Gemini API key is not configured. Please set the GEMINI_API_KEY in your .env file."}), 400
 
-    data = request.get_json() or {}
+    data, err_resp = parse_json_object()
+    if err_resp:
+        return err_resp
     notes = data.get("notes", "").strip()
     terms = data.get("terms", [])
 

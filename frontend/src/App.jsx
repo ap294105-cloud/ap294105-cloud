@@ -30,6 +30,14 @@ import { MOCK_STUDY_PACKAGE, MOCK_CHAT_REPLY } from './utils/mockData';
 
 const API_BASE = (import.meta.env.VITE_API_BASE || "http://localhost:5000").replace(/\/+$/, "");
 
+async function parseJsonSafely(res) {
+  try {
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
 export default function App() {
   const [isDemoMode, setIsDemoMode] = useState(false);
   
@@ -189,13 +197,12 @@ export default function App() {
             body: formData
           });
 
+          const data = await parseJsonSafely(res);
           if (!res.ok) {
-            const errData = await res.json();
-            throw new Error(errData.error || "Failed to transcribe audio.");
+            throw new Error(data?.error || `Failed to transcribe audio (HTTP ${res.status}).`);
           }
 
-          const data = await res.json();
-          if (!data.text) {
+          if (!data?.text) {
             throw new Error("Could not transcribe any audio content.");
           }
 
@@ -246,8 +253,8 @@ The general chemical equation representing photosynthesis is:
   const checkConfigStatus = async () => {
     try {
       const res = await fetch(`${API_BASE}/api/config-status`);
-      const data = await res.json();
-      setIsConfigured(data.status === 'configured');
+      const data = await parseJsonSafely(res);
+      setIsConfigured(Boolean(res.ok && data?.status === 'configured'));
     } catch (err) {
       console.error("Backend unreachable", err);
       setIsConfigured(false); // Fallback to missing key/offline panel
@@ -274,13 +281,12 @@ The general chemical equation representing photosynthesis is:
         body: formData
       });
 
+      const data = await parseJsonSafely(res);
       if (!res.ok) {
-        const errData = await res.json();
-        throw new Error(errData.error || "Failed to extract text from PDF.");
+        throw new Error(data?.error || `Failed to extract text from PDF (HTTP ${res.status}).`);
       }
 
-      const data = await res.json();
-      if (!data.text) {
+      if (!data?.text) {
         throw new Error("No readable text found in PDF.");
       }
 
@@ -341,12 +347,13 @@ The general chemical equation representing photosynthesis is:
         body: JSON.stringify({ notes, conceptId, conceptLabel })
       });
 
+      const expansionData = await parseJsonSafely(res);
       if (!res.ok) {
-        const errData = await res.json();
-        throw new Error(errData.error || `Failed to expand concept "${conceptLabel}".`);
+        throw new Error(expansionData?.error || `Failed to expand concept "${conceptLabel}" (HTTP ${res.status}).`);
       }
-
-      const expansionData = await res.json();
+      if (!expansionData) {
+        throw new Error(`Received invalid JSON when expanding "${conceptLabel}".`);
+      }
 
       // Merge new nodes and edges, preventing duplicates
       setGeneratedData(prev => {
@@ -446,12 +453,13 @@ The general chemical equation representing photosynthesis is:
         body: JSON.stringify({ notes, type: 'all' })
       });
 
+      const packageData = await parseJsonSafely(res);
       if (!res.ok) {
-        const errData = await res.json();
-        throw new Error(errData.error || "Failed to generate study companion.");
+        throw new Error(packageData?.error || `Failed to generate study companion (HTTP ${res.status}).`);
       }
-
-      const packageData = await res.json();
+      if (!packageData) {
+        throw new Error("Received invalid JSON from study material generator.");
+      }
 
       setGeneratedData({
         mindmap: packageData.mindmap,
@@ -503,13 +511,12 @@ The general chemical equation representing photosynthesis is:
         })
       });
 
+      const data = await parseJsonSafely(res);
       if (!res.ok) {
-        const errData = await res.json();
-        throw new Error(errData.error || "Failed to get response from AI Tutor.");
+        throw new Error(data?.error || `Failed to get response from AI Tutor (HTTP ${res.status}).`);
       }
 
-      const data = await res.json();
-      setChatMessages(prev => [...prev, { role: 'assistant', content: data.reply }]);
+      setChatMessages(prev => [...prev, { role: 'assistant', content: data?.reply || "No response returned by tutor." }]);
     } catch (err) {
       console.error(err);
       setChatMessages(prev => [...prev, { 

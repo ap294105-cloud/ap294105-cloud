@@ -255,14 +255,24 @@ def chat():
     data, err_resp = parse_json_object()
     if err_resp:
         return err_resp
-    notes = data.get("notes", "").strip()
-    messages = data.get("messages", [])
+    notes = get_trimmed_str(data, "notes")
+    raw_messages = data.get("messages")
 
     if not notes:
         return jsonify({"error": "Context notes cannot be empty."}), 400
 
-    if not messages:
-        return jsonify({"error": "Message history cannot be empty."}), 400
+    if not isinstance(raw_messages, list) or len(raw_messages) == 0:
+        return jsonify({"error": "Message history must be a non-empty list."}), 400
+
+    messages = []
+    for msg in raw_messages:
+        if not isinstance(msg, dict):
+            return jsonify({"error": "Each message must be a JSON object with role and content."}), 400
+        content = msg.get("content")
+        if not isinstance(content, str) or not content.strip():
+            return jsonify({"error": "Each message must contain non-empty string content."}), 400
+        role = msg.get("role") if msg.get("role") in ("user", "assistant") else "user"
+        messages.append({"role": role, "content": content.strip()})
 
     # Build context
     system_instruction = f"""You are 'OmniStudy AI', an expert academic tutor.
@@ -276,15 +286,15 @@ Context Notes:
 
     # Formulate prompt from messages history
     # The last message is the user prompt
-    user_prompt = messages[-1].get("content", "")
+    user_prompt = messages[-1]["content"]
 
     # Format history as a text log or use Gemini chat API.
     # To keep it simple and robust, we can pass the system instruction as prompt context
     # alongside the chat history and the user's latest query.
     history_str = ""
     for msg in messages[:-1]:
-        role = "Student" if msg.get("role") == "user" else "Tutor"
-        history_str += f"{role}: {msg.get('content')}\n\n"
+        role = "Student" if msg["role"] == "user" else "Tutor"
+        history_str += f"{role}: {msg['content']}\n\n"
 
     full_prompt = f"""{system_instruction}
 
@@ -296,7 +306,10 @@ Tutor:"""
 
     try:
         response = client.generate_content(full_prompt)
-        return jsonify({"reply": response.text})
+        reply_text = (response.text or "").strip() if hasattr(response, "text") else ""
+        if not reply_text:
+            return jsonify({"error": "AI tutor returned an empty response."}), 502
+        return jsonify({"reply": reply_text})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 

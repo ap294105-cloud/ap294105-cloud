@@ -8,7 +8,8 @@
 
 <div align="center">
 
-[![Portfolio](https://img.shields.io/badge/Check_Out_My_3D_Portfolio-0D1117?style=for-the-badge&logo=react&logoColor=61DAFB&color=6C63FF)](https://your-portfolio-link-here.netlify.app)
+[![GitHub Profile](https://img.shields.io/badge/GitHub-ap294105--cloud-0D1117?style=for-the-badge&logo=github&logoColor=white&color=6C63FF)](https://github.com/ap294105-cloud)
+[![Email](https://img.shields.io/badge/Contact-Gmail-D14836?style=for-the-badge&logo=gmail&logoColor=white)](mailto:ap294105@gmail.com)
 
 </div>
 
@@ -84,16 +85,6 @@ Welcome to my corner of GitHub! I'm a passionate student and developer navigatin
 <div align="center">
 
 ![Trophies](https://github-profile-trophy.vercel.app/?username=ap294105-cloud&theme=discord&no-frame=true&no-bg=true&column=7&margin-w=10)
-
-</div>
-
----
-
-## 🐍 Contribution Graph
-
-<div align="center">
-
-![Snake animation](https://github.com/ap294105-cloud/ap294105-cloud/blob/output/github-snake-dark.svg)
 
 </div>
 

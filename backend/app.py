@@ -1,5 +1,7 @@
 import os
+import re
 import json
+import traceback
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 from dotenv import load_dotenv
@@ -24,7 +26,6 @@ def reload_env():
         load_dotenv(dotenv_path=parent_env, override=True)
 
 def safe_json_loads(text):
-    import re
     if not isinstance(text, str) or not text.strip():
         raise json.JSONDecodeError("Empty or non-string JSON response", "", 0)
 
@@ -73,6 +74,10 @@ def get_gemini_client():
         return None
     genai.configure(api_key=key)
     return genai.GenerativeModel('gemini-2.5-flash')
+
+@app.route('/api/health', methods=['GET'])
+def health():
+    return jsonify({"status": "ok"})
 
 @app.route('/api/config-status', methods=['GET'])
 def config_status():
@@ -232,7 +237,6 @@ Input notes:
         result = safe_json_loads(response.text)
         return jsonify(result)
     except json.JSONDecodeError as je:
-        import traceback
         traceback.print_exc()
         return jsonify({
             "error": "Failed to parse API response as structured JSON.",
@@ -240,7 +244,6 @@ Input notes:
             "raw": response.text if 'response' in locals() else ""
         }), 500
     except Exception as e:
-        import traceback
         traceback.print_exc()
         return jsonify({"error": str(e)}), 500
 
@@ -438,7 +441,6 @@ def transcribe_audio():
             return jsonify({"error": "Could not transcribe any speech from the audio."}), 502
         return jsonify({"text": transcript})
     except Exception as e:
-        import traceback
         traceback.print_exc()
         return jsonify({"error": f"Failed to transcribe audio: {str(e)}"}), 500
 
@@ -489,7 +491,6 @@ Return ONLY valid structured JSON. Do not include conversational text or formatt
         result = safe_json_loads(response.text)
         return jsonify(result)
     except Exception as e:
-        import traceback
         traceback.print_exc()
         return jsonify({"error": str(e)}), 500
 
@@ -538,9 +539,10 @@ Return ONLY valid structured JSON.
         result = safe_json_loads(response.text)
         return jsonify(result)
     except Exception as e:
-        import traceback
         traceback.print_exc()
         return jsonify({"error": str(e)}), 500
 
 if __name__ == '__main__':
-    app.run(debug=True, port=5000)
+    debug_mode = os.environ.get("FLASK_DEBUG", "false").strip().lower() in ("1", "true", "yes")
+    port = int(os.environ.get("PORT", "5000"))
+    app.run(debug=debug_mode, port=port)

@@ -54,8 +54,11 @@ def safe_json_loads(text):
         except Exception:
             raise je
 
+def get_gemini_api_key():
+    return (os.environ.get("GEMINI_API_KEY") or "").strip()
+
 def get_gemini_client():
-    key = os.environ.get("GEMINI_API_KEY")
+    key = get_gemini_api_key()
     if not key:
         return None
     genai.configure(api_key=key)
@@ -63,7 +66,7 @@ def get_gemini_client():
 
 @app.route('/api/config-status', methods=['GET'])
 def config_status():
-    has_key = os.environ.get("GEMINI_API_KEY") is not None
+    has_key = bool(get_gemini_api_key())
     return jsonify({
         "status": "configured" if has_key else "missing_key",
         "message": "Gemini API Key is configured." if has_key else "Gemini API Key is missing. Please set it in your .env file."

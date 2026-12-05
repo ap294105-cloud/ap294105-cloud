@@ -25,16 +25,21 @@ def reload_env():
 
 def safe_json_loads(text):
     import re
+    if not isinstance(text, str) or not text.strip():
+        raise json.JSONDecodeError("Empty or non-string JSON response", "", 0)
+
     text = text.strip()
     
     # Remove markdown formatting if present
     if text.startswith("```"):
-        lines = text.split("\n")
-        if lines[0].startswith("```"):
+        lines = text.splitlines()
+        if lines and lines[0].startswith("```"):
             lines = lines[1:]
-        if lines[-1].strip() == "```":
+        if lines and lines[-1].strip() == "```":
             lines = lines[:-1]
         text = "\n".join(lines).strip()
+        if not text:
+            raise json.JSONDecodeError("Empty JSON content inside markdown fence", "", 0)
         
     try:
         return json.loads(text)
@@ -348,7 +353,7 @@ Input notes:
             prompt,
             generation_config={"response_mime_type": "application/json"}
         )
-        result = json.loads(response.text)
+        result = safe_json_loads(response.text)
         return jsonify(result)
     except json.JSONDecodeError as je:
         return jsonify({

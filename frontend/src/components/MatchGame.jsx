@@ -1,8 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { HelpCircle, RefreshCw, Trophy, Clock, Check } from 'lucide-react';
 
+function shuffleArray(items) {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
 export default function MatchGame({ data }) {
-  const keyConcepts = data?.keyConcepts || [];
+  const keyConcepts = Array.isArray(data?.keyConcepts) ? data.keyConcepts : [];
   
   const [deck, setDeck] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
@@ -12,14 +21,32 @@ export default function MatchGame({ data }) {
   const [gameWon, setGameWon] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [matchesCount, setMatchesCount] = useState(0);
+  const errorTimeoutRef = useRef(null);
+
+  const clearPendingErrorTimeout = () => {
+    if (errorTimeoutRef.current) {
+      clearTimeout(errorTimeoutRef.current);
+      errorTimeoutRef.current = null;
+    }
+  };
 
   // Initialize deck
   const initGame = () => {
-    if (keyConcepts.length < 2) return;
+    clearPendingErrorTimeout();
+    if (keyConcepts.length < 2) {
+      setDeck([]);
+      setSelectedId(null);
+      setMatchedIds(new Set());
+      setErrorIds(new Set());
+      setSeconds(0);
+      setMatchesCount(0);
+      setGameStarted(false);
+      setGameWon(false);
+      return;
+    }
     
-    // Choose at most 4 random concepts
-    const shuffled = [...keyConcepts].sort(() => 0.5 - Math.random());
-    const selectedConcepts = shuffled.slice(0, Math.min(4, keyConcepts.length));
+    // Choose at most 4 random concepts using Fisher-Yates shuffle
+    const selectedConcepts = shuffleArray(keyConcepts).slice(0, Math.min(4, keyConcepts.length));
     
     const termCards = selectedConcepts.map((item, idx) => ({
       id: `term-${idx}`,
@@ -36,7 +63,7 @@ export default function MatchGame({ data }) {
     }));
 
     // Merge and scramble
-    const fullDeck = [...termCards, ...defCards].sort(() => 0.5 - Math.random());
+    const fullDeck = shuffleArray([...termCards, ...defCards]);
     setDeck(fullDeck);
     setSelectedId(null);
     setMatchedIds(new Set());
@@ -49,6 +76,7 @@ export default function MatchGame({ data }) {
 
   useEffect(() => {
     initGame();
+    return () => clearPendingErrorTimeout();
   }, [data]);
 
   // Timer Effect
@@ -70,7 +98,7 @@ export default function MatchGame({ data }) {
   }, [matchedIds, deck, gameStarted]);
 
   const handleCardClick = (card) => {
-    if (matchedIds.has(card.id) || errorIds.has(card.id) || gameWon) return;
+    if (matchedIds.has(card.id) || errorIds.size > 0 || gameWon) return;
 
     // If no card is selected
     if (selectedId === null) {
@@ -86,6 +114,10 @@ export default function MatchGame({ data }) {
 
     // A second card is clicked. Find the first card
     const firstCard = deck.find(c => c.id === selectedId);
+    if (!firstCard) {
+      setSelectedId(card.id);
+      return;
+    }
     
     // Check if types match (cannot match term to term, or definition to definition)
     if (firstCard.type === card.type) {
@@ -109,8 +141,10 @@ export default function MatchGame({ data }) {
       setSelectedId(null);
 
       // Reset error outline after animation finishes
-      setTimeout(() => {
+      clearPendingErrorTimeout();
+      errorTimeoutRef.current = setTimeout(() => {
         setErrorIds(new Set());
+        errorTimeoutRef.current = null;
       }, 800);
     }
   };

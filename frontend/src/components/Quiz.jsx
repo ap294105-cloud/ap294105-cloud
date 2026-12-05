@@ -1,13 +1,22 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Check, X, RotateCcw, AlertTriangle, ArrowRight, HelpCircle } from 'lucide-react';
 
 export default function Quiz({ data }) {
-  const questions = data || [];
+  const questions = Array.isArray(data) ? data : [];
   const [currentIdx, setCurrentIdx] = useState(0);
   const [selectedOption, setSelectedOption] = useState(null);
   const [score, setScore] = useState(0);
   const [showResults, setShowResults] = useState(false);
   const [answersLog, setAnswersLog] = useState({}); // { questionIdx: { chosen, isCorrect } }
+
+  // Reset quiz progress whenever the question set changes (e.g. notebook switch or regeneration)
+  useEffect(() => {
+    setCurrentIdx(0);
+    setSelectedOption(null);
+    setScore(0);
+    setShowResults(false);
+    setAnswersLog({});
+  }, [data]);
 
   if (questions.length === 0) {
     return (
@@ -19,7 +28,9 @@ export default function Quiz({ data }) {
     );
   }
 
-  const currentQuestion = questions[currentIdx];
+  const safeIdx = currentIdx < questions.length ? currentIdx : 0;
+  const currentQuestion = questions[safeIdx];
+  const options = Array.isArray(currentQuestion?.options) ? currentQuestion.options : [];
   const totalQuestions = questions.length;
   
   const handleOptionClick = (optionIndex) => {
@@ -120,7 +131,7 @@ export default function Quiz({ data }) {
           <p className="quiz-question">{currentQuestion.question}</p>
 
           <div className="options-container">
-            {currentQuestion.options.map((option, idx) => {
+            {options.map((option, idx) => {
               let btnClass = "";
               let icon = null;
 

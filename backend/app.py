@@ -60,6 +60,10 @@ def parse_json_object():
         return None, (jsonify({"error": "Request body must be a valid JSON object."}), 400)
     return data, None
 
+def get_trimmed_str(data, key):
+    val = data.get(key)
+    return val.strip() if isinstance(val, str) else ""
+
 def get_gemini_api_key():
     return (os.environ.get("GEMINI_API_KEY") or "").strip()
 
@@ -89,8 +93,8 @@ def generate():
     data, err_resp = parse_json_object()
     if err_resp:
         return err_resp
-    notes = data.get("notes", "").strip()
-    gen_type = data.get("type", "").strip()
+    notes = get_trimmed_str(data, "notes")
+    gen_type = get_trimmed_str(data, "type")
 
     if not notes:
         return jsonify({"error": "Input notes cannot be empty."}), 400
@@ -332,9 +336,9 @@ def expand_concept():
     data, err_resp = parse_json_object()
     if err_resp:
         return err_resp
-    notes = data.get("notes", "").strip()
-    concept_id = data.get("conceptId", "").strip()
-    concept_label = data.get("conceptLabel", "").strip()
+    notes = get_trimmed_str(data, "notes")
+    concept_id = get_trimmed_str(data, "conceptId")
+    concept_label = get_trimmed_str(data, "conceptLabel")
 
     if not notes or not concept_id or not concept_label:
         return jsonify({"error": "Notes, conceptId and conceptLabel are required."}), 400

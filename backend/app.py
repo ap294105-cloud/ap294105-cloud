@@ -442,9 +442,9 @@ def grade_essay():
     data, err_resp = parse_json_object()
     if err_resp:
         return err_resp
-    notes = data.get("notes", "").strip()
-    question = data.get("essayQuestion", "").strip()
-    answer = data.get("essayAnswer", "").strip()
+    notes = get_trimmed_str(data, "notes")
+    question = get_trimmed_str(data, "essayQuestion")
+    answer = get_trimmed_str(data, "essayAnswer")
 
     if not notes or not question or not answer:
         return jsonify({"error": "Notes, essayQuestion, and essayAnswer are required."}), 400
@@ -491,11 +491,15 @@ def generate_mnemonics():
     data, err_resp = parse_json_object()
     if err_resp:
         return err_resp
-    notes = data.get("notes", "").strip()
-    terms = data.get("terms", [])
+    notes = get_trimmed_str(data, "notes")
+    raw_terms = data.get("terms")
 
-    if not notes or not terms:
-        return jsonify({"error": "Notes and terms are required."}), 400
+    if not notes or not isinstance(raw_terms, list):
+        return jsonify({"error": "Notes and a non-empty list of terms are required."}), 400
+
+    terms = [t.strip() for t in raw_terms if isinstance(t, str) and t.strip()]
+    if not terms:
+        return jsonify({"error": "Terms must contain at least one non-empty string."}), 400
 
     prompt = f"""You are an expert memory coach.
 Analyze the following list of study terms and the provided notes, and create creative, memorable mnemonics (like acronyms, rhyming phrases, or story-based mental associations) to help the student memorize these concepts easily.

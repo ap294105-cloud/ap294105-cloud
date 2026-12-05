@@ -79,7 +79,6 @@ export default function App() {
   // Dictation States
   const [isRecording, setIsRecording] = useState(false);
   const [mediaRecorder, setMediaRecorder] = useState(null);
-  const [audioChunks, setAudioChunks] = useState([]);
 
   // Track which course ID has finished loading in state so save effects never overwrite a newly selected notebook with stale state
   const [loadedCourseId, setLoadedCourseId] = useState(null);
@@ -183,13 +182,19 @@ export default function App() {
       };
 
       recorder.onstop = async () => {
-        const audioBlob = new Blob(chunks, { type: 'audio/wav' });
+        const mimeType = recorder.mimeType || chunks[0]?.type || 'audio/webm';
+        const audioBlob = new Blob(chunks, { type: mimeType });
+        if (audioBlob.size === 0) {
+          setLoading(prev => ({ ...prev, error: "No audio was captured. Please try speaking again." }));
+          return;
+        }
+        const ext = mimeType.includes('ogg') ? 'ogg' : mimeType.includes('mp4') ? 'mp4' : mimeType.includes('wav') ? 'wav' : 'webm';
         
         setPdfLoading(true); 
         setLoading(prev => ({ ...prev, error: "" }));
 
         const formData = new FormData();
-        formData.append("file", audioBlob, "recording.wav");
+        formData.append("file", audioBlob, `recording.${ext}`);
 
         try {
           const res = await fetch(`${API_BASE}/api/transcribe-audio`, {
@@ -217,7 +222,6 @@ export default function App() {
 
       recorder.start();
       setMediaRecorder(recorder);
-      setAudioChunks(chunks);
       setIsRecording(true);
     } catch (err) {
       console.error("Recording failed to start", err);
@@ -264,7 +268,7 @@ The general chemical equation representing photosynthesis is:
   // Handle PDF text extraction
   const handlePdfUpload = async (file) => {
     if (!file) return;
-    if (file.type !== "application/pdf" && !file.name.endsWith(".pdf")) {
+    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
       setLoading(prev => ({ ...prev, error: "Only PDF files are supported." }));
       return;
     }
@@ -664,6 +668,7 @@ The general chemical equation representing photosynthesis is:
                   if (e.target.files && e.target.files[0]) {
                     handlePdfUpload(e.target.files[0]);
                   }
+                  e.target.value = '';
                 }}
                 disabled={pdfLoading || loading.isGenerating}
               />

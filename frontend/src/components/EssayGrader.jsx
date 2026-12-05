@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Award, Edit3, AlertCircle, Send, CheckCircle } from 'lucide-react';
 
 export default function EssayGrader({ notes, apiBase, isDemoMode }) {
@@ -7,6 +7,11 @@ export default function EssayGrader({ notes, apiBase, isDemoMode }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [report, setReport] = useState(null);
+
+  useEffect(() => {
+    setReport(null);
+    setError("");
+  }, [notes]);
 
   const MOCK_ESSAY_GRADE = {
     grade: 85,
@@ -29,8 +34,16 @@ export default function EssayGrader({ notes, apiBase, isDemoMode }) {
   ];
 
   const handleGrade = async () => {
+    if (!question.trim()) {
+      setError("Please provide an essay question before submitting.");
+      return;
+    }
     if (!answer.trim()) {
       setError("Please write your essay answer before submitting.");
+      return;
+    }
+    if (!isDemoMode && !String(notes || "").trim()) {
+      setError("Please add study notes in the sidebar before grading an essay.");
       return;
     }
 
@@ -52,18 +65,17 @@ export default function EssayGrader({ notes, apiBase, isDemoMode }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           notes,
-          essayQuestion: question,
-          essayAnswer: answer
+          essayQuestion: question.trim(),
+          essayAnswer: answer.trim()
         })
       });
 
+      const payload = await res.json().catch(() => null);
       if (!res.ok) {
-        const errData = await res.json();
-        throw new Error(errData.error || "Failed to grade your essay response.");
+        throw new Error(payload?.error || `Failed to grade your essay response (HTTP ${res.status}).`);
       }
 
-      const data = await res.json();
-      setReport(data);
+      setReport(payload);
     } catch (err) {
       console.error(err);
       setError(err.message || "An error occurred during grading.");
@@ -182,7 +194,7 @@ export default function EssayGrader({ notes, apiBase, isDemoMode }) {
             <div>
               <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>Critique & Analysis</span>
               <div className="guide-summary" style={{ marginTop: '8px', color: 'var(--text-secondary)', fontSize: '0.95rem', lineHeight: '1.6' }}>
-                {report.feedback.split('\n\n').map((para, idx) => (
+                {String(report.feedback || 'No detailed feedback returned.').split('\n\n').map((para, idx) => (
                   <p key={idx}>{para}</p>
                 ))}
               </div>

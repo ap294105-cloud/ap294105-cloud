@@ -32,10 +32,10 @@ Welcome to my corner of GitHub! I'm a passionate student and developer navigatin
 | Project | Description | Stack |
 | :--- | :--- | :--- |
 | [**CampusCash**](https://github.com/ap294105-cloud/CampusCash) | Full-stack student personal finance, budgeting, bill splitting, and workbook export PWA | TypeScript, React, Cloudflare Workers, D1 |
-| [**Visage AI Omni**](https://github.com/ap294105-cloud/visage-ai-omni) | Multimodal AI web platform with modern TypeScript architecture | TypeScript, React, Vite |
-| [**Academix**](https://github.com/ap294105-cloud/Academix-School-Management-System-At-Industrial-Grade) | Industrial-grade School Management System for administration, academics, and student workflows | TypeScript, React, Node.js |
+| [**Visage AI Omni**](https://github.com/ap294105-cloud/visage-ai-omni) | Contactless facial biometric analysis platform with universal mobile app and admin console | TypeScript, React, Expo, FastAPI, MediaPipe |
+| [**Academix**](https://github.com/ap294105-cloud/Academix-School-Management-System-At-Industrial-Grade) | Industrial-grade School Management System for administration, academics, and finance workflows | TypeScript, React, Python, FastAPI, SQLite |
 | [**OmniStudy AI**](https://github.com/ap294105-cloud/omnistudy-ai) | AI-powered study suite generating mind maps, flashcards, quizzes, study guides, and essay grading from notes & PDFs | React, Flask, Gemini API, Kotlin |
-| [**WhatsApp Clone**](https://github.com/ap294105-cloud/whatsapp-clone) | Real-time messaging web and mobile clone with modern chat UX | JavaScript, HTML, CSS, Kotlin |
+| [**WhatsApp Clone**](https://github.com/ap294105-cloud/whatsapp-clone) | End-to-end encrypted messaging web and Android clone with real-time chat UX | JavaScript, Node.js, Socket.io, Web Crypto, Kotlin |
 
 ---
 
@@ -55,7 +55,9 @@ Welcome to my corner of GitHub! I'm a passionate student and developer navigatin
 ![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
 ![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
 ![Flask](https://img.shields.io/badge/Flask-000000?style=for-the-badge&logo=flask&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack_Compose-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)
 
 ### Cloud & Deployment

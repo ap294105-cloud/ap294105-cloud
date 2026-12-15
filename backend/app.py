@@ -444,11 +444,28 @@ def transcribe_audio():
     if not filename:
         return jsonify({"error": "No selected file."}), 400
 
+    ext_mime_map = {
+        ".webm": "audio/webm",
+        ".ogg": "audio/ogg",
+        ".wav": "audio/wav",
+        ".mp3": "audio/mpeg",
+        ".m4a": "audio/mp4",
+        ".mp4": "audio/mp4",
+        ".aac": "audio/aac",
+        ".flac": "audio/flac",
+    }
+    raw_mime = (file.content_type or "").split(";")[0].strip().lower()
+    if raw_mime in ("audio/wave", "audio/x-wav"):
+        raw_mime = "audio/wav"
+    _, ext = os.path.splitext(filename.lower())
+    mime_type = ext_mime_map.get(ext, "") if raw_mime in ("", "application/octet-stream") else raw_mime
+    if not mime_type.startswith("audio/"):
+        return jsonify({"error": "Unsupported audio format. Please upload a valid audio file."}), 400
+
     try:
         audio_bytes = file.read()
         if not audio_bytes:
             return jsonify({"error": "Uploaded audio file is empty."}), 400
-        mime_type = file.content_type or "audio/webm"
         
         prompt = "Transcribe this audio recording into detailed, clear study notes. Organize the transcript with clear headers, key points, and definitions where appropriate so the student can study it."
         

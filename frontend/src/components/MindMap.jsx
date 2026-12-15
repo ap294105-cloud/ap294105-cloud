@@ -21,13 +21,14 @@ export default function MindMap({ data, onAskAboutConcept, onExpandConcept }) {
       return;
     }
 
-    // Deduplicate nodes by id and normalize labels
+    // Deduplicate nodes by id and normalize labels/types
     const seenIds = new Set();
     const rawNodes = [];
     data.nodes.forEach(n => {
       if (!n || !n.id || seenIds.has(n.id)) return;
       seenIds.add(n.id);
-      rawNodes.push({ ...n, label: String(n.label ?? n.id) });
+      const normalizedType = n.type === 'root' || n.type === 'topic' ? n.type : 'detail';
+      rawNodes.push({ ...n, type: normalizedType, label: String(n.label ?? n.id) });
     });
     if (rawNodes.length === 0) {
       setNodes([]);
@@ -42,12 +43,16 @@ export default function MindMap({ data, onAskAboutConcept, onExpandConcept }) {
 
     // 2. Build undirected adjacency list to traverse graph starting from root
     const adj = {};
+    const seenEdgePairs = new Set();
     rawNodes.forEach(n => { adj[n.id] = []; });
     rawEdges.forEach(e => {
-      if (adj[e.source] && adj[e.target]) {
-        adj[e.source].push(e.target);
-        adj[e.target].push(e.source);
-      }
+      if (!e || !e.source || !e.target || e.source === e.target) return;
+      if (!adj[e.source] || !adj[e.target]) return;
+      const pairKey = e.source < e.target ? `${e.source}\0${e.target}` : `${e.target}\0${e.source}`;
+      if (seenEdgePairs.has(pairKey)) return;
+      seenEdgePairs.add(pairKey);
+      adj[e.source].push(e.target);
+      adj[e.target].push(e.source);
     });
 
     // 3. Build spanning tree using DFS (avoids cycles, determines layout parent-child structure)
@@ -195,6 +200,8 @@ export default function MindMap({ data, onAskAboutConcept, onExpandConcept }) {
     );
   }
 
+  const nodeById = new Map(nodes.map(n => [n.id, n]));
+
   return (
     <div className="view-container no-padding" style={{ display: 'flex', flexDirection: 'row', height: '100%' }}>
       <div 
@@ -218,8 +225,8 @@ export default function MindMap({ data, onAskAboutConcept, onExpandConcept }) {
           <g transform={`translate(${transform.x}, ${transform.y}) scale(${transform.zoom})`}>
             {/* Draw Edges */}
             {edges.map((edge, idx) => {
-              const sourceNode = nodes.find(n => n.id === edge.source);
-              const targetNode = nodes.find(n => n.id === edge.target);
+              const sourceNode = nodeById.get(edge.source);
+              const targetNode = nodeById.get(edge.target);
               
               if (!sourceNode || !targetNode) return null;
 

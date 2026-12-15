@@ -565,8 +565,9 @@ The general chemical equation representing photosynthesis is:
               type="checkbox" 
               checked={isDemoMode}
               onChange={(e) => {
-                setIsDemoMode(e.target.checked);
-                if (e.target.checked) {
+                const enabled = e.target.checked;
+                setIsDemoMode(enabled);
+                if (enabled && !notes.trim()) {
                   setNotes("Photosynthesis is a vital biological process used by plants to turn sunlight into chemical energy...");
                 }
               }}
@@ -739,7 +740,9 @@ The general chemical equation representing photosynthesis is:
                   style={{ alignSelf: 'flex-start', padding: '4px 8px', fontSize: '0.75rem', minHeight: 'auto', background: 'rgba(239, 68, 68, 0.1)', borderColor: 'rgba(239, 68, 68, 0.2)', color: 'var(--text-primary)' }}
                   onClick={() => {
                     setIsDemoMode(true);
-                    setNotes("Photosynthesis is a vital biological process used by plants to turn sunlight into chemical energy...");
+                    if (!notes.trim()) {
+                      setNotes("Photosynthesis is a vital biological process used by plants to turn sunlight into chemical energy...");
+                    }
                     setLoading(prev => ({ ...prev, error: "" }));
                   }}
                 >
@@ -836,8 +839,8 @@ The general chemical equation representing photosynthesis is:
               </div>
             )}
 
-            {/* Config warning panel (if server offline or missing key) */}
-            {isConfigured === false && (
+            {/* Config warning panel (if server offline or missing key while not in Demo Mode) */}
+            {!isDemoMode && isConfigured === false && (
               <div className="api-setup-panel glass-panel">
                 <div style={{ display: 'flex', justifyContent: 'center' }}>
                   <AlertCircle size={48} style={{ color: 'var(--warning)' }} />
@@ -848,10 +851,10 @@ The general chemical equation representing photosynthesis is:
                   If you don't have a key, obtain one from the <a href="https://aistudio.google.com/" target="_blank" rel="noreferrer" style={{ color: 'var(--primary)', textDecoration: 'underline' }}>Google AI Studio</a>.
                 </p>
                 <p className="api-setup-desc" style={{ fontWeight: 600 }}>
-                  Please run the following command in your PowerShell terminal to configure the key, then refresh status:
+                  Add your key to <code>backend/.env</code> (or the project root <code>.env</code>), start the Flask server, then refresh status — or enable <strong>Demo Mode</strong> above to explore offline:
                 </p>
                 <div className="api-setup-code-block">
-                  {`$val = Read-Host -Prompt "Enter GEMINI_API_KEY" -AsSecureString; $BSTR = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($val); $PlainVal = [System.Runtime.InteropServices.Marshal]::PtrToStringAuto($BSTR); [System.IO.Directory]::CreateDirectory("d:\\AI INTEGRATED APP"); "GEMINI_API_KEY=$PlainVal" | Out-File -FilePath "d:\\AI INTEGRATED APP\\.env" -Encoding utf8; Write-Host "Saved API key securely."`}
+                  {`GEMINI_API_KEY=your_gemini_api_key_here`}
                 </div>
                 <button className="btn btn-primary" onClick={checkConfigStatus}>
                   Check Config Again
@@ -859,8 +862,8 @@ The general chemical equation representing photosynthesis is:
               </div>
             )}
 
-            {/* Displaying actual content when configured and data loaded */}
-            {isConfigured !== false && (
+            {/* Displaying actual content when Demo Mode is active or backend is configured */}
+            {(isDemoMode || isConfigured !== false) && (
               <>
                 {!isDataAvailable ? (
                   <div className="empty-state">

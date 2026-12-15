@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Award, Edit3, AlertCircle, Send, CheckCircle } from 'lucide-react';
+import Latex from './Latex';
 
 export default function EssayGrader({ notes, apiBase, isDemoMode }) {
   const [question, setQuestion] = useState("Explain the central theme and main concepts of your uploaded study material, describing how they connect.");
@@ -7,11 +8,25 @@ export default function EssayGrader({ notes, apiBase, isDemoMode }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [report, setReport] = useState(null);
+  const demoTimerRef = useRef(null);
 
   useEffect(() => {
+    if (demoTimerRef.current) {
+      clearTimeout(demoTimerRef.current);
+      demoTimerRef.current = null;
+    }
     setReport(null);
     setError("");
+    setLoading(false);
   }, [notes]);
+
+  useEffect(() => {
+    return () => {
+      if (demoTimerRef.current) {
+        clearTimeout(demoTimerRef.current);
+      }
+    };
+  }, []);
 
   const MOCK_ESSAY_GRADE = {
     grade: 85,
@@ -52,9 +67,11 @@ export default function EssayGrader({ notes, apiBase, isDemoMode }) {
     setReport(null);
 
     if (isDemoMode) {
-      setTimeout(() => {
+      if (demoTimerRef.current) clearTimeout(demoTimerRef.current);
+      demoTimerRef.current = setTimeout(() => {
         setReport(MOCK_ESSAY_GRADE);
         setLoading(false);
+        demoTimerRef.current = null;
       }, 700);
       return;
     }
@@ -73,6 +90,9 @@ export default function EssayGrader({ notes, apiBase, isDemoMode }) {
       const payload = await res.json().catch(() => null);
       if (!res.ok) {
         throw new Error(payload?.error || `Failed to grade your essay response (HTTP ${res.status}).`);
+      }
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        throw new Error("Received an unexpected evaluation format from the server.");
       }
 
       setReport(payload);
@@ -170,7 +190,7 @@ export default function EssayGrader({ notes, apiBase, isDemoMode }) {
               
               <div style={{ textAlign: 'center', background: 'rgba(99, 102, 241, 0.1)', border: '1px solid rgba(99, 102, 241, 0.2)', borderRadius: '12px', padding: '8px 16px' }}>
                 <span style={{ fontSize: '0.75rem', color: 'var(--primary)', fontWeight: 600, textTransform: 'uppercase' }}>Overall Score</span>
-                <h3 style={{ fontSize: '1.75rem', fontWeight: 900, color: 'var(--text-primary)', margin: 0 }}>{report.grade}%</h3>
+                <h3 style={{ fontSize: '1.75rem', fontWeight: 900, color: 'var(--text-primary)', margin: 0 }}>{report.grade ?? 0}%</h3>
               </div>
             </div>
 
@@ -178,15 +198,15 @@ export default function EssayGrader({ notes, apiBase, isDemoMode }) {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '15px' }}>
               <div className="glass-panel" style={{ padding: '1rem', textAlign: 'center', background: 'rgba(255,255,255,0.01)' }}>
                 <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Accuracy</span>
-                <h4 style={{ fontSize: '1.4rem', fontWeight: 800, marginTop: '4px', color: 'var(--secondary)' }}>{report.accuracyScore}%</h4>
+                <h4 style={{ fontSize: '1.4rem', fontWeight: 800, marginTop: '4px', color: 'var(--secondary)' }}>{report.accuracyScore ?? 0}%</h4>
               </div>
               <div className="glass-panel" style={{ padding: '1rem', textAlign: 'center', background: 'rgba(255,255,255,0.01)' }}>
                 <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Completeness</span>
-                <h4 style={{ fontSize: '1.4rem', fontWeight: 800, marginTop: '4px', color: 'var(--accent)' }}>{report.detailScore}%</h4>
+                <h4 style={{ fontSize: '1.4rem', fontWeight: 800, marginTop: '4px', color: 'var(--accent)' }}>{report.detailScore ?? 0}%</h4>
               </div>
               <div className="glass-panel" style={{ padding: '1rem', textAlign: 'center', background: 'rgba(255,255,255,0.01)' }}>
                 <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Clarity</span>
-                <h4 style={{ fontSize: '1.4rem', fontWeight: 800, marginTop: '4px', color: 'var(--warning)' }}>{report.clarityScore}%</h4>
+                <h4 style={{ fontSize: '1.4rem', fontWeight: 800, marginTop: '4px', color: 'var(--warning)' }}>{report.clarityScore ?? 0}%</h4>
               </div>
             </div>
 
@@ -195,20 +215,20 @@ export default function EssayGrader({ notes, apiBase, isDemoMode }) {
               <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>Critique & Analysis</span>
               <div className="guide-summary" style={{ marginTop: '8px', color: 'var(--text-secondary)', fontSize: '0.95rem', lineHeight: '1.6' }}>
                 {String(report.feedback || 'No detailed feedback returned.').split('\n\n').map((para, idx) => (
-                  <p key={idx}>{para}</p>
+                  <p key={idx}><Latex>{para}</Latex></p>
                 ))}
               </div>
             </div>
 
             {/* Recommendations */}
-            {report.recommendations && report.recommendations.length > 0 && (
+            {Array.isArray(report.recommendations) && report.recommendations.length > 0 && (
               <div>
                 <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>Improvement Action Checklist</span>
                 <ul className="bullets-list" style={{ marginTop: '8px' }}>
                   {report.recommendations.map((rec, idx) => (
                     <li key={idx} style={{ display: 'flex', gap: '8px', alignItems: 'flex-start', color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '6px' }}>
                       <CheckCircle size={14} style={{ color: 'var(--primary)', flexShrink: 0, marginTop: '3px' }} />
-                      <span>{rec}</span>
+                      <span><Latex>{rec}</Latex></span>
                     </li>
                   ))}
                 </ul>
@@ -220,7 +240,7 @@ export default function EssayGrader({ notes, apiBase, isDemoMode }) {
               <div style={{ background: 'rgba(16, 185, 129, 0.02)', border: '1px solid rgba(16, 185, 129, 0.1)', borderRadius: '12px', padding: '1.5rem' }}>
                 <span style={{ fontSize: '0.85rem', color: 'var(--secondary)', fontWeight: 700, textTransform: 'uppercase' }}>Reference Model Answer (100% standard)</span>
                 <p style={{ marginTop: '8px', fontSize: '0.95rem', color: 'var(--text-secondary)', lineHeight: '1.6' }}>
-                  {report.modelAnswer}
+                  <Latex>{report.modelAnswer}</Latex>
                 </p>
               </div>
             )}

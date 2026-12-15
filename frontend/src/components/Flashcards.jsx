@@ -1,5 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight, CheckCircle2, RotateCcw, HelpCircle, Eye, Volume2, VolumeX, Calendar } from 'lucide-react';
+import Latex from './Latex';
+
+function getCardKey(card, index) {
+  return card?.id != null && String(card.id).trim() !== '' ? String(card.id) : `card-${index}`;
+}
 
 function loadCourseReviews(courseId) {
   try {
@@ -10,7 +15,9 @@ function loadCourseReviews(courseId) {
 }
 
 export default function Flashcards({ data, courseId }) {
-  const cards = Array.isArray(data) ? data : [];
+  const cards = Array.isArray(data)
+    ? data.filter(Boolean).map((card, idx) => ({ ...card, _reviewKey: getCardKey(card, idx) }))
+    : [];
   
   // Spaced Repetition Scheduling States
   const [cardReviews, setCardReviews] = useState(() => loadCourseReviews(courseId));
@@ -32,7 +39,11 @@ export default function Flashcards({ data, courseId }) {
   // Sync to local storage only when reviews belong to the active course
   useEffect(() => {
     if (loadedCourseRef.current !== courseId) return;
-    localStorage.setItem(`study_reviews_${courseId}`, JSON.stringify(cardReviews));
+    try {
+      localStorage.setItem(`study_reviews_${courseId}`, JSON.stringify(cardReviews));
+    } catch (err) {
+      console.warn('Failed to persist flashcard reviews to localStorage', err);
+    }
   }, [cardReviews, courseId]);
 
   // Clean up any pending auto-advance timeout on unmount
@@ -47,7 +58,7 @@ export default function Flashcards({ data, courseId }) {
   // If filtering due today, filter cards
   const filteredCards = filterDueToday 
     ? cards.filter(card => {
-        const review = cardReviews[card.id];
+        const review = cardReviews[card._reviewKey];
         if (!review) return true; // New cards are due!
         return new Date(review.nextReviewDate) <= new Date();
       })
@@ -63,7 +74,7 @@ export default function Flashcards({ data, courseId }) {
     }
   }, [filteredCards.length, currentIndex]);
 
-  // Cancel speech on card change or unmount
+  // Cancel speech on card, deck, or course change, and on unmount
   useEffect(() => {
     const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
     synth?.cancel();
@@ -71,7 +82,7 @@ export default function Flashcards({ data, courseId }) {
     return () => {
       synth?.cancel();
     };
-  }, [currentIndex]);
+  }, [currentIndex, data, courseId]);
 
   const toggleSpeak = (text, id, event) => {
     event.stopPropagation(); // Prevent card flip on speak button click!
@@ -97,7 +108,7 @@ export default function Flashcards({ data, courseId }) {
     if (!card) return;
 
     const now = Date.now();
-    const existingReview = cardReviews[card.id] || { easeFactor: 2.5, intervalDays: 0 };
+    const existingReview = cardReviews[card._reviewKey] || { easeFactor: 2.5, intervalDays: 0 };
     
     let nextInterval = 1;
     let nextEase = existingReview.easeFactor;
@@ -121,7 +132,7 @@ export default function Flashcards({ data, courseId }) {
 
     setCardReviews(prev => ({
       ...prev,
-      [card.id]: {
+      [card._reviewKey]: {
         status,
         easeFactor: nextEase,
         intervalDays: nextInterval,
@@ -192,11 +203,11 @@ export default function Flashcards({ data, courseId }) {
 
   const safeIndex = currentIndex < filteredCards.length ? currentIndex : 0;
   const currentCard = filteredCards[safeIndex];
-  const currentReview = cardReviews[currentCard.id] || { status: 'new', intervalDays: 0 };
+  const currentReview = cardReviews[currentCard._reviewKey] || { status: 'new', intervalDays: 0 };
 
   // Stats
-  const masteredCount = cards.filter(c => cardReviews[c.id]?.status === 'mastered').length;
-  const reviewingCount = cards.filter(c => cardReviews[c.id]?.status === 'review').length;
+  const masteredCount = cards.filter(c => cardReviews[c._reviewKey]?.status === 'mastered').length;
+  const reviewingCount = cards.filter(c => cardReviews[c._reviewKey]?.status === 'review').length;
   const remainingCount = cards.length - masteredCount - reviewingCount;
   const progressPercent = Math.round((masteredCount / cards.length) * 100);
 
@@ -221,7 +232,7 @@ export default function Flashcards({ data, courseId }) {
             >
               <Calendar size={12} />
               Due Today ({cards.filter(c => {
-                const r = cardReviews[c.id];
+                const r = cardReviews[c._reviewKey];
                 return !r || new Date(r.nextReviewDate) <= new Date();
               }).length})
             </button>
@@ -287,7 +298,7 @@ export default function Flashcards({ data, courseId }) {
                   {activeSpeech === `fc-q-${currentIndex}` ? <VolumeX size={12} style={{ color: 'var(--danger)' }} /> : <Volume2 size={12} />}
                 </button>
               </div>
-              <p className="flashcard-text">{currentCard.question}</p>
+              <p className="flashcard-text"><Latex>{currentCard.question}</Latex></p>
               <div className="flashcard-hint">
                 <Eye size={14} /> View Answer (or click to flip)
               </div>
@@ -307,7 +318,7 @@ export default function Flashcards({ data, courseId }) {
                 </button>
               </div>
               <p className="flashcard-text" style={{ fontSize: '1.2rem', fontWeight: 500 }}>
-                {currentCard.answer}
+                <Latex>{currentCard.answer}</Latex>
               </p>
               <div className="flashcard-hint" style={{ color: 'var(--accent)' }}>
                 <RotateCcw size={14} /> View Question (or click to flip)

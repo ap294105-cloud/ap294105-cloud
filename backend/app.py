@@ -4,26 +4,29 @@ import json
 import traceback
 from flask import Flask, request, jsonify
 from flask_cors import CORS
-from dotenv import load_dotenv
+from dotenv import dotenv_values, load_dotenv
 import google.generativeai as genai
 
 # Load environment variables
 load_dotenv()
 # Also check for .env in the parent directory (project root)
-parent_env = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), '.env')
-if os.path.exists(parent_env):
-    load_dotenv(dotenv_path=parent_env)
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+PARENT_ENV = os.path.join(os.path.dirname(BASE_DIR), '.env')
+LOCAL_ENV = os.path.join(BASE_DIR, '.env')
+if os.path.exists(PARENT_ENV):
+    load_dotenv(dotenv_path=PARENT_ENV)
 
 app = Flask(__name__)
 CORS(app)
 
-# Reload env variables on every request to dynamically pick up new API keys
+# Refresh only GEMINI_API_KEY from .env files without clobbering other process env vars
 @app.before_request
 def reload_env():
-    load_dotenv(override=True)
-    parent_env = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), '.env')
-    if os.path.exists(parent_env):
-        load_dotenv(dotenv_path=parent_env, override=True)
+    for env_path in (PARENT_ENV, LOCAL_ENV):
+        if os.path.exists(env_path):
+            key = (dotenv_values(env_path).get("GEMINI_API_KEY") or "").strip()
+            if key:
+                os.environ["GEMINI_API_KEY"] = key
 
 def safe_json_loads(text):
     if not isinstance(text, str) or not text.strip():
@@ -295,6 +298,12 @@ def chat():
         role = msg.get("role") if msg.get("role") in ("user", "assistant") else "user"
         messages.append({"role": role, "content": content.strip()})
 
+    if messages[-1]["role"] != "user":
+        return jsonify({"error": "The latest message in history must have role 'user'."}), 400
+
+    # Keep only recent conversation turns to avoid unbounded prompt growth
+    recent_messages = messages[-20:]
+
     # Build context
     system_instruction = f"""You are 'OmniStudy AI', an expert academic tutor.
 You are helping a student study their uploaded notes.
@@ -305,15 +314,10 @@ Keep your answers clear, structured, readable, and use markdown formatting where
 Context Notes:
 {notes}"""
 
-    # Formulate prompt from messages history
-    # The last message is the user prompt
-    user_prompt = messages[-1]["content"]
-
-    # Format history as a text log or use Gemini chat API.
-    # To keep it simple and robust, we can pass the system instruction as prompt context
-    # alongside the chat history and the user's latest query.
+    # Formulate prompt from recent message history
+    user_prompt = recent_messages[-1]["content"]
     history_str = ""
-    for msg in messages[:-1]:
+    for msg in recent_messages[:-1]:
         role = "Student" if msg["role"] == "user" else "Tutor"
         history_str += f"{role}: {msg['content']}\n\n"
 

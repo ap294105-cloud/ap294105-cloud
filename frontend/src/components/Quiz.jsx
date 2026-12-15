@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Check, X, RotateCcw, AlertTriangle, ArrowRight, HelpCircle } from 'lucide-react';
+import { Check, X, RotateCcw, ArrowRight, HelpCircle } from 'lucide-react';
+import Latex from './Latex';
 
 export default function Quiz({ data }) {
-  const questions = Array.isArray(data) ? data : [];
+  const questions = Array.isArray(data) ? data.filter(Boolean) : [];
   const [currentIdx, setCurrentIdx] = useState(0);
   const [selectedOption, setSelectedOption] = useState(null);
   const [score, setScore] = useState(0);
@@ -31,17 +32,18 @@ export default function Quiz({ data }) {
   const safeIdx = currentIdx < questions.length ? currentIdx : 0;
   const currentQuestion = questions[safeIdx];
   const options = Array.isArray(currentQuestion?.options) ? currentQuestion.options : [];
+  const correctIdx = Number(currentQuestion?.correctAnswer);
   const totalQuestions = questions.length;
   
   const handleOptionClick = (optionIndex) => {
     if (selectedOption !== null) return; // Answer already submitted
 
-    const isCorrect = optionIndex === currentQuestion.correctAnswer;
+    const isCorrect = Number.isInteger(correctIdx) && optionIndex === correctIdx;
     setSelectedOption(optionIndex);
     
     setAnswersLog(prev => ({
       ...prev,
-      [currentIdx]: { chosen: optionIndex, isCorrect }
+      [safeIdx]: { chosen: optionIndex, isCorrect }
     }));
 
     if (isCorrect) {
@@ -51,8 +53,8 @@ export default function Quiz({ data }) {
 
   const handleNext = () => {
     setSelectedOption(null);
-    if (currentIdx < totalQuestions - 1) {
-      setCurrentIdx(prev => prev + 1);
+    if (safeIdx < totalQuestions - 1) {
+      setCurrentIdx(safeIdx + 1);
     } else {
       setShowResults(true);
     }
@@ -68,7 +70,7 @@ export default function Quiz({ data }) {
 
   // Status computation
   const isAnswered = selectedOption !== null;
-  const progressPercent = Math.round(((currentIdx + (isAnswered ? 1 : 0)) / totalQuestions) * 100);
+  const progressPercent = Math.round(((safeIdx + (isAnswered ? 1 : 0)) / totalQuestions) * 100);
 
   if (showResults) {
     const finalPercent = Math.round((score / totalQuestions) * 100);
@@ -118,7 +120,7 @@ export default function Quiz({ data }) {
         {/* Progress indicator */}
         <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <div className="quiz-header">
-            <span>Question {currentIdx + 1} of {totalQuestions}</span>
+            <span>Question {safeIdx + 1} of {totalQuestions}</span>
             <span>Score: {score}</span>
           </div>
           <div className="quiz-progress-bar">
@@ -128,7 +130,7 @@ export default function Quiz({ data }) {
 
         {/* Question card */}
         <div className="quiz-card glass-panel">
-          <p className="quiz-question">{currentQuestion.question}</p>
+          <p className="quiz-question"><Latex>{currentQuestion.question}</Latex></p>
 
           <div className="options-container">
             {options.map((option, idx) => {
@@ -136,7 +138,7 @@ export default function Quiz({ data }) {
               let icon = null;
 
               if (isAnswered) {
-                if (idx === currentQuestion.correctAnswer) {
+                if (idx === correctIdx) {
                   btnClass = "correct";
                   icon = <Check size={16} style={{ color: 'var(--secondary)' }} />;
                 } else if (idx === selectedOption) {
@@ -152,7 +154,7 @@ export default function Quiz({ data }) {
                   onClick={() => handleOptionClick(idx)}
                   disabled={isAnswered}
                 >
-                  <span>{option}</span>
+                  <span><Latex>{option}</Latex></span>
                   {icon}
                 </button>
               );
@@ -161,9 +163,9 @@ export default function Quiz({ data }) {
 
           {/* Explanation panel */}
           {isAnswered && (
-            <div className={`quiz-feedback ${selectedOption === currentQuestion.correctAnswer ? 'success' : 'error'}`}>
+            <div className={`quiz-feedback ${selectedOption === correctIdx ? 'success' : 'error'}`}>
               <div className="feedback-title">
-                {selectedOption === currentQuestion.correctAnswer ? (
+                {selectedOption === correctIdx ? (
                   <>
                     <Check size={16} style={{ color: 'var(--secondary)' }} />
                     <span className="correct">Correct!</span>
@@ -176,7 +178,7 @@ export default function Quiz({ data }) {
                 )}
               </div>
               <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: 1.5 }}>
-                {currentQuestion.explanation || 'No explanation provided.'}
+                <Latex>{currentQuestion.explanation || 'No explanation provided.'}</Latex>
               </p>
             </div>
           )}
@@ -188,7 +190,7 @@ export default function Quiz({ data }) {
               onClick={handleNext}
               style={{ alignSelf: 'flex-end', minWidth: '120px' }}
             >
-              {currentIdx === totalQuestions - 1 ? 'See Results' : 'Next Question'}
+              {safeIdx === totalQuestions - 1 ? 'See Results' : 'Next Question'}
               <ArrowRight size={16} />
             </button>
           )}

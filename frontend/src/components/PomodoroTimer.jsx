@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Play, Pause, RotateCcw, CheckCircle, Coffee, Brain } from 'lucide-react';
 
 const TIMES = {
@@ -13,38 +13,48 @@ export default function PomodoroTimer() {
   const [isRunning, setIsRunning] = useState(false);
   const [completedSessions, setCompletedSessions] = useState(0);
   const [statusNotice, setStatusNotice] = useState('');
+  const endTimeRef = useRef(null);
 
   useEffect(() => {
     if (!isRunning) return undefined;
 
-    if (secondsLeft <= 0) {
-      setIsRunning(false);
-      if (mode === 'focus') {
-        const nextCompleted = completedSessions + 1;
-        const nextBreak = nextCompleted % 4 === 0 ? 'longBreak' : 'shortBreak';
-        setCompletedSessions(nextCompleted);
-        setStatusNotice(
-          nextBreak === 'longBreak'
-            ? '4 focus sessions complete! Time for a 15-minute long break.'
-            : 'Focus session complete! Time for a 5-minute short break.'
-        );
-        setMode(nextBreak);
-        setSecondsLeft(TIMES[nextBreak]);
-      } else {
-        setStatusNotice('Break complete! Ready for the next focus session.');
-        setMode('focus');
-        setSecondsLeft(TIMES.focus);
-      }
-      return undefined;
+    if (!endTimeRef.current) {
+      endTimeRef.current = Date.now() + secondsLeft * 1000;
     }
 
     const timer = setInterval(() => {
-      setSecondsLeft(prev => Math.max(0, prev - 1));
-    }, 1000);
+      const remaining = Math.max(0, Math.ceil((endTimeRef.current - Date.now()) / 1000));
+      setSecondsLeft(prev => (prev !== remaining ? remaining : prev));
+    }, 250);
+
     return () => clearInterval(timer);
+  }, [isRunning]);
+
+  useEffect(() => {
+    if (!isRunning || secondsLeft > 0) return;
+
+    endTimeRef.current = null;
+    setIsRunning(false);
+    if (mode === 'focus') {
+      const nextCompleted = completedSessions + 1;
+      const nextBreak = nextCompleted % 4 === 0 ? 'longBreak' : 'shortBreak';
+      setCompletedSessions(nextCompleted);
+      setStatusNotice(
+        nextBreak === 'longBreak'
+          ? '4 focus sessions complete! Time for a 15-minute long break.'
+          : 'Focus session complete! Time for a 5-minute short break.'
+      );
+      setMode(nextBreak);
+      setSecondsLeft(TIMES[nextBreak]);
+    } else {
+      setStatusNotice('Break complete! Ready for the next focus session.');
+      setMode('focus');
+      setSecondsLeft(TIMES.focus);
+    }
   }, [isRunning, secondsLeft, mode, completedSessions]);
 
   const switchMode = (newMode) => {
+    endTimeRef.current = null;
     setIsRunning(false);
     setMode(newMode);
     setSecondsLeft(TIMES[newMode]);
@@ -53,10 +63,18 @@ export default function PomodoroTimer() {
 
   const toggleTimer = () => {
     setStatusNotice('');
-    setIsRunning(prev => !prev);
+    setIsRunning(prev => {
+      if (!prev) {
+        endTimeRef.current = Date.now() + secondsLeft * 1000;
+      } else {
+        endTimeRef.current = null;
+      }
+      return !prev;
+    });
   };
 
   const resetTimer = () => {
+    endTimeRef.current = null;
     setIsRunning(false);
     setSecondsLeft(TIMES[mode]);
     setStatusNotice('');
@@ -127,7 +145,10 @@ export default function PomodoroTimer() {
               strokeDashoffset={strokeDashoffset}
               strokeLinecap="round"
               transform="rotate(-90 50 50)"
-              style={{ transition: 'stroke-dashoffset 1s linear', filter: 'drop-shadow(0 0 4px var(--primary))' }}
+              style={{
+                transition: 'stroke-dashoffset 0.35s linear',
+                filter: `drop-shadow(0 0 4px ${mode === 'focus' ? 'var(--primary)' : 'var(--secondary)'})`
+              }}
             />
           </svg>
           

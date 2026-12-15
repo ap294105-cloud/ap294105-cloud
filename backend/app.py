@@ -75,6 +75,16 @@ def get_gemini_client():
     genai.configure(api_key=key)
     return genai.GenerativeModel('gemini-2.5-flash')
 
+def extract_response_text(response):
+    """Safely read response.text without raising ValueError on blocked/empty candidates."""
+    if response is None:
+        return ""
+    try:
+        text = getattr(response, "text", "")
+        return text.strip() if isinstance(text, str) else ""
+    except ValueError:
+        return ""
+
 @app.route('/api/health', methods=['GET'])
 def health():
     return jsonify({"status": "ok"})
@@ -225,6 +235,7 @@ Generate between 5 to 10 questions covering various aspects of the material.
 Input notes:
 {notes}"""
 
+    raw_text = ""
     try:
         response = client.generate_content(
             prompt,
@@ -233,15 +244,22 @@ Input notes:
                 "max_output_tokens": 8192
             }
         )
-        # Load and validate json parsing
-        result = safe_json_loads(response.text)
+        raw_text = extract_response_text(response)
+        if not raw_text:
+            return jsonify({"error": "Upstream AI model returned an empty response."}), 502
+        result = safe_json_loads(raw_text)
+        expected_list = gen_type in ("flashcards", "quiz")
+        if expected_list and not isinstance(result, list):
+            return jsonify({"error": f"Expected JSON array for '{gen_type}' generation."}), 502
+        if not expected_list and not isinstance(result, dict):
+            return jsonify({"error": f"Expected JSON object for '{gen_type}' generation."}), 502
         return jsonify(result)
     except json.JSONDecodeError as je:
         traceback.print_exc()
         return jsonify({
             "error": "Failed to parse API response as structured JSON.",
             "details": str(je),
-            "raw": response.text if 'response' in locals() else ""
+            "raw": raw_text
         }), 500
     except Exception as e:
         traceback.print_exc()
@@ -309,7 +327,7 @@ Tutor:"""
 
     try:
         response = client.generate_content(full_prompt)
-        reply_text = (response.text or "").strip() if hasattr(response, "text") else ""
+        reply_text = extract_response_text(response)
         if not reply_text:
             return jsonify({"error": "AI tutor returned an empty response."}), 502
         return jsonify({"reply": reply_text})
@@ -388,18 +406,24 @@ Return ONLY valid structured JSON. Make sure the nodes fit cleanly in a tree for
 Input notes:
 {notes}"""
 
+    raw_text = ""
     try:
         response = client.generate_content(
             prompt,
             generation_config={"response_mime_type": "application/json"}
         )
-        result = safe_json_loads(response.text)
+        raw_text = extract_response_text(response)
+        if not raw_text:
+            return jsonify({"error": "Upstream AI model returned an empty response."}), 502
+        result = safe_json_loads(raw_text)
+        if not isinstance(result, dict):
+            return jsonify({"error": "Expected JSON object for concept expansion."}), 502
         return jsonify(result)
     except json.JSONDecodeError as je:
         return jsonify({
             "error": "Failed to parse API response as structured JSON.",
             "details": str(je),
-            "raw": response.text if 'response' in locals() else ""
+            "raw": raw_text
         }), 500
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -436,7 +460,7 @@ def transcribe_audio():
             prompt
         ])
         
-        transcript = (response.text or "").strip() if hasattr(response, "text") else ""
+        transcript = extract_response_text(response)
         if not transcript:
             return jsonify({"error": "Could not transcribe any speech from the audio."}), 502
         return jsonify({"text": transcript})
@@ -483,13 +507,26 @@ Evaluate the response and output a JSON object containing:
 Return ONLY valid structured JSON. Do not include conversational text or formatting outside the JSON.
 """
 
+    raw_text = ""
     try:
         response = client.generate_content(
             prompt,
             generation_config={"response_mime_type": "application/json"}
         )
-        result = safe_json_loads(response.text)
+        raw_text = extract_response_text(response)
+        if not raw_text:
+            return jsonify({"error": "AI examiner returned an empty response."}), 502
+        result = safe_json_loads(raw_text)
+        if not isinstance(result, dict):
+            return jsonify({"error": "Expected JSON object for essay evaluation."}), 502
         return jsonify(result)
+    except json.JSONDecodeError as je:
+        traceback.print_exc()
+        return jsonify({
+            "error": "Failed to parse essay evaluation as structured JSON.",
+            "details": str(je),
+            "raw": raw_text
+        }), 500
     except Exception as e:
         traceback.print_exc()
         return jsonify({"error": str(e)}), 500
@@ -531,13 +568,28 @@ Return a JSON array of objects. Each object must represent a mnemonic helper and
 Return ONLY valid structured JSON.
 """
 
+    raw_text = ""
     try:
         response = client.generate_content(
             prompt,
             generation_config={"response_mime_type": "application/json"}
         )
-        result = safe_json_loads(response.text)
+        raw_text = extract_response_text(response)
+        if not raw_text:
+            return jsonify({"error": "Mnemonic generator returned an empty response."}), 502
+        result = safe_json_loads(raw_text)
+        if isinstance(result, dict) and isinstance(result.get("mnemonics"), list):
+            result = result["mnemonics"]
+        if not isinstance(result, list):
+            return jsonify({"error": "Expected JSON array of mnemonics."}), 502
         return jsonify(result)
+    except json.JSONDecodeError as je:
+        traceback.print_exc()
+        return jsonify({
+            "error": "Failed to parse mnemonics as structured JSON.",
+            "details": str(je),
+            "raw": raw_text
+        }), 500
     except Exception as e:
         traceback.print_exc()
         return jsonify({"error": str(e)}), 500

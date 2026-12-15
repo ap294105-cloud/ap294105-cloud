@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   BookOpen, 
   Network, 
@@ -78,7 +78,8 @@ export default function App() {
   
   // Dictation States
   const [isRecording, setIsRecording] = useState(false);
-  const [mediaRecorder, setMediaRecorder] = useState(null);
+  const recorderRef = useRef(null);
+  const streamRef = useRef(null);
 
   // Track which course ID has finished loading in state so save effects never overwrite a newly selected notebook with stale state
   const [loadedCourseId, setLoadedCourseId] = useState(null);
@@ -168,10 +169,40 @@ export default function App() {
     }
   };
 
+  const stopActiveMediaStream = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+        try {
+          recorderRef.current.onstop = null;
+          recorderRef.current.stop();
+        } catch {
+          // Ignore recorder shutdown errors on unmount
+        }
+      }
+      recorderRef.current = null;
+      stopActiveMediaStream();
+    };
+  }, []);
+
   // Dictation voice recorder
   const startRecording = async () => {
+    if (isRecording || pdfLoading || loading.isGenerating) return;
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setLoading(prev => ({ ...prev, error: "Voice recording is not supported in this browser or context." }));
+      return;
+    }
+
+    let stream = null;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
       const recorder = new MediaRecorder(stream);
       const chunks = [];
       
@@ -182,6 +213,8 @@ export default function App() {
       };
 
       recorder.onstop = async () => {
+        stopActiveMediaStream();
+        recorderRef.current = null;
         const mimeType = recorder.mimeType || chunks[0]?.type || 'audio/webm';
         const audioBlob = new Blob(chunks, { type: mimeType });
         if (audioBlob.size === 0) {
@@ -221,18 +254,26 @@ export default function App() {
       };
 
       recorder.start();
-      setMediaRecorder(recorder);
+      recorderRef.current = recorder;
       setIsRecording(true);
     } catch (err) {
       console.error("Recording failed to start", err);
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+      }
+      streamRef.current = null;
+      recorderRef.current = null;
+      setIsRecording(false);
       setLoading(prev => ({ ...prev, error: "Microphone access denied or audio device not found." }));
     }
   };
 
   const stopRecording = () => {
-    if (mediaRecorder && isRecording) {
-      mediaRecorder.stop();
-      mediaRecorder.stream.getTracks().forEach(track => track.stop());
+    if (recorderRef.current && isRecording) {
+      if (recorderRef.current.state !== 'inactive') {
+        recorderRef.current.stop();
+      }
+      stopActiveMediaStream();
       setIsRecording(false);
     }
   };
@@ -649,11 +690,17 @@ The general chemical equation representing photosynthesis is:
           <div className="sidebar-section">
             <div 
               className={`file-upload-zone ${dragOver ? 'dragging' : ''}`}
-              onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                if (!pdfLoading && !loading.isGenerating) {
+                  setDragOver(true);
+                }
+              }}
               onDragLeave={() => setDragOver(false)}
               onDrop={(e) => {
                 e.preventDefault();
                 setDragOver(false);
+                if (pdfLoading || loading.isGenerating) return;
                 if (e.dataTransfer.files && e.dataTransfer.files[0]) {
                   handlePdfUpload(e.dataTransfer.files[0]);
                 }

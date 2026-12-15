@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Send, User, Bot, HelpCircle, Loader2 } from 'lucide-react';
 
 export default function Chat({ messages, onSendMessage, isGenerating }) {
+  const safeMessages = Array.isArray(messages) ? messages : [];
   const [input, setInput] = useState('');
   const messagesEndRef = useRef(null);
 
@@ -15,33 +16,54 @@ export default function Chat({ messages, onSendMessage, isGenerating }) {
   // Scroll to bottom on new messages
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, isGenerating]);
+  }, [safeMessages.length, isGenerating]);
 
   // Safe markdown to HTML formatter helper
   const renderMarkdown = (text) => {
     if (!text) return '';
 
-    const formatInline = (segment) => {
-      let out = segment
+    const escapeHtml = (str) =>
+      str
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
-      // Inline Code (`code`)
-      out = out.replace(/`([^`]+)`/g, '<code style="background: rgba(255,255,255,0.06); padding: 2px 4px; border-radius: 4px; font-family: monospace; font-size: 0.85em; color: var(--primary);">$1</code>');
+
+    const formatInline = (segment) => {
+      const codeSpans = [];
+      let out = escapeHtml(segment).replace(/`([^`]+)`/g, (_, code) => {
+        const token = `@@INLINECODE_${codeSpans.length}@@`;
+        codeSpans.push(`<code style="background: rgba(255,255,255,0.06); padding: 2px 4px; border-radius: 4px; font-family: monospace; font-size: 0.85em; color: var(--primary);">${code}</code>`);
+        return token;
+      });
       // Bold (**text**)
       out = out.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
       // Italic (*text*)
       out = out.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
-      return out;
+      return out.replace(/@@INLINECODE_(\d+)@@/g, (_, idx) => codeSpans[Number(idx)] || '');
     };
 
-    // Normalize line endings and split blocks on blank lines before inline formatting
-    // so unordered list markers (* item) are not misparsed as italic delimiters.
-    const blocks = String(text).replace(/\r\n?/g, '\n').split(/\n{2,}/);
+    const codeBlocks = [];
+    const normalized = String(text)
+      .replace(/\r\n?/g, '\n')
+      .replace(/```[^\n]*\n([\s\S]*?)```/g, (_, code) => {
+        const token = `\n\n@@CODEBLOCK_${codeBlocks.length}@@\n\n`;
+        codeBlocks.push(
+          `<pre style="background: rgba(0,0,0,0.35); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px; overflow-x: auto; margin-bottom: 12px; font-family: monospace; font-size: 0.85em; line-height: 1.5;"><code>${escapeHtml(code.replace(/\n$/, ''))}</code></pre>`
+        );
+        return token;
+      });
+
+    // Split blocks on blank lines before inline formatting so list markers are not misparsed as italics
+    const blocks = normalized.split(/\n{2,}/);
     return blocks
       .map((block) => block.trim())
       .filter(Boolean)
       .map((trimmed) => {
+        const codeMatch = trimmed.match(/^@@CODEBLOCK_(\d+)@@$/);
+        if (codeMatch) {
+          return codeBlocks[Number(codeMatch[1])] || '';
+        }
+
         // Unordered lists
         if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
           const items = trimmed.split('\n').map(item => {
@@ -78,7 +100,7 @@ export default function Chat({ messages, onSendMessage, isGenerating }) {
 
   return (
     <div className="chat-layout">
-      {messages.length === 0 ? (
+      {safeMessages.length === 0 ? (
         <div className="empty-state">
           <div className="empty-state-icon"><Bot size={40} /></div>
           <h3 className="empty-state-title">AI Study Assistant</h3>
@@ -88,14 +110,14 @@ export default function Chat({ messages, onSendMessage, isGenerating }) {
         </div>
       ) : (
         <div className="chat-messages-container">
-          {messages.map((msg, index) => (
-            <div key={index} className={`chat-message ${msg.role === 'user' ? 'student' : 'tutor'}`}>
+          {safeMessages.map((msg, index) => (
+            <div key={index} className={`chat-message ${msg?.role === 'user' ? 'student' : 'tutor'}`}>
               <div className="chat-avatar">
-                {msg.role === 'user' ? <User size={18} /> : <Bot size={18} />}
+                {msg?.role === 'user' ? <User size={18} /> : <Bot size={18} />}
               </div>
               <div 
                 className="chat-bubble"
-                dangerouslySetInnerHTML={{ __html: renderMarkdown(msg.content) }}
+                dangerouslySetInnerHTML={{ __html: renderMarkdown(msg?.content) }}
               />
             </div>
           ))}

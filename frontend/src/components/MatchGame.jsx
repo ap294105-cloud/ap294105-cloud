@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { HelpCircle, RefreshCw, Trophy, Clock, Check } from 'lucide-react';
+import Latex from './Latex';
 
 function shuffleArray(items) {
   const copy = [...items];
@@ -11,7 +12,16 @@ function shuffleArray(items) {
 }
 
 export default function MatchGame({ data }) {
-  const keyConcepts = Array.isArray(data?.keyConcepts) ? data.keyConcepts : [];
+  const keyConcepts = Array.isArray(data?.keyConcepts)
+    ? data.keyConcepts.filter(
+        item =>
+          item &&
+          typeof item.concept === 'string' &&
+          item.concept.trim() &&
+          typeof item.definition === 'string' &&
+          item.definition.trim()
+      )
+    : [];
   
   const [deck, setDeck] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
@@ -247,7 +257,7 @@ export default function MatchGame({ data }) {
                     boxShadow: isSelected ? '0 0 15px rgba(99, 102, 241, 0.2)' : 'none'
                   }}
                 >
-                  <p>{card.content}</p>
+                  <p><Latex>{card.content}</Latex></p>
                 </div>
               );
             })}

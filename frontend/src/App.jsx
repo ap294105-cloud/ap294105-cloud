@@ -38,18 +38,48 @@ async function parseJsonSafely(res) {
   }
 }
 
+const DEFAULT_COURSES = [{ id: 'default', name: 'Default Notebook' }];
+
+function safeStorageSet(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch (err) {
+    console.warn(`Failed to persist "${key}" to localStorage`, err);
+  }
+}
+
+function safeStorageRemove(key) {
+  try {
+    localStorage.removeItem(key);
+  } catch (err) {
+    console.warn(`Failed to remove "${key}" from localStorage`, err);
+  }
+}
+
+function loadSavedCourses() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem('study_courses'));
+    if (!Array.isArray(parsed)) return DEFAULT_COURSES;
+    const valid = parsed.filter(c => c && typeof c.id === 'string' && c.id && typeof c.name === 'string' && c.name.trim());
+    return valid.length > 0 ? valid : DEFAULT_COURSES;
+  } catch {
+    return DEFAULT_COURSES;
+  }
+}
+
 export default function App() {
   const [isDemoMode, setIsDemoMode] = useState(false);
   
   // Course notebooks list state
-  const [courses, setCourses] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem('study_courses')) || [{ id: 'default', name: 'Default Notebook' }];
-    } catch {
-      return [{ id: 'default', name: 'Default Notebook' }];
+  const [courses, setCourses] = useState(loadSavedCourses);
+  const [activeCourseId, setActiveCourseId] = useState(() => {
+    const saved = localStorage.getItem('study_active_course_id');
+    const initialCourses = loadSavedCourses();
+    if (saved && initialCourses.some(c => c.id === saved)) {
+      return saved;
     }
+    return initialCourses[0].id;
   });
-  const [activeCourseId, setActiveCourseId] = useState(() => localStorage.getItem('study_active_course_id') || 'default');
 
   const [notes, setNotes] = useState('');
   const [isConfigured, setIsConfigured] = useState(null);
@@ -83,19 +113,21 @@ export default function App() {
 
   // Track which course ID has finished loading in state so save effects never overwrite a newly selected notebook with stale state
   const [loadedCourseId, setLoadedCourseId] = useState(null);
+  const activeCourseIdRef = useRef(activeCourseId);
 
   // Sync notebooks metadata
   useEffect(() => {
-    localStorage.setItem('study_courses', JSON.stringify(courses));
+    safeStorageSet('study_courses', JSON.stringify(courses));
   }, [courses]);
 
   useEffect(() => {
-    localStorage.setItem('study_active_tab', activeTab);
+    safeStorageSet('study_active_tab', activeTab);
   }, [activeTab]);
 
   // Load state when active notebook changes
   useEffect(() => {
-    localStorage.setItem('study_active_course_id', activeCourseId);
+    activeCourseIdRef.current = activeCourseId;
+    safeStorageSet('study_active_course_id', activeCourseId);
     
     setNotes(localStorage.getItem(`study_notes_${activeCourseId}`) || '');
     
@@ -122,19 +154,19 @@ export default function App() {
   // Sync state modifications to current active course ID
   useEffect(() => {
     if (activeCourseId && loadedCourseId === activeCourseId) {
-      localStorage.setItem(`study_notes_${activeCourseId}`, notes);
+      safeStorageSet(`study_notes_${activeCourseId}`, notes);
     }
   }, [notes, activeCourseId, loadedCourseId]);
 
   useEffect(() => {
     if (activeCourseId && loadedCourseId === activeCourseId) {
-      localStorage.setItem(`study_generated_data_${activeCourseId}`, JSON.stringify(generatedData));
+      safeStorageSet(`study_generated_data_${activeCourseId}`, JSON.stringify(generatedData));
     }
   }, [generatedData, activeCourseId, loadedCourseId]);
 
   useEffect(() => {
     if (activeCourseId && loadedCourseId === activeCourseId) {
-      localStorage.setItem(`study_chat_messages_${activeCourseId}`, JSON.stringify(chatMessages));
+      safeStorageSet(`study_chat_messages_${activeCourseId}`, JSON.stringify(chatMessages));
     }
   }, [chatMessages, activeCourseId, loadedCourseId]);
 
@@ -156,16 +188,16 @@ export default function App() {
     if (courses.length <= 1) return;
     if (!confirm("Are you sure you want to delete this notebook and all its study material?")) return;
     
-    setCourses(prev => prev.filter(c => c.id !== idToDelete));
+    const remaining = courses.filter(c => c.id !== idToDelete);
+    setCourses(remaining.length > 0 ? remaining : DEFAULT_COURSES);
     
-    localStorage.removeItem(`study_notes_${idToDelete}`);
-    localStorage.removeItem(`study_generated_data_${idToDelete}`);
-    localStorage.removeItem(`study_chat_messages_${idToDelete}`);
-    localStorage.removeItem(`study_reviews_${idToDelete}`);
+    safeStorageRemove(`study_notes_${idToDelete}`);
+    safeStorageRemove(`study_generated_data_${idToDelete}`);
+    safeStorageRemove(`study_chat_messages_${idToDelete}`);
+    safeStorageRemove(`study_reviews_${idToDelete}`);
     
     if (activeCourseId === idToDelete) {
-      const remaining = courses.filter(c => c.id !== idToDelete);
-      setActiveCourseId(remaining[0].id);
+      setActiveCourseId((remaining[0] || DEFAULT_COURSES[0]).id);
     }
   };
 
@@ -400,28 +432,26 @@ The general chemical equation representing photosynthesis is:
         throw new Error(`Received invalid JSON when expanding "${conceptLabel}".`);
       }
 
-      // Merge new nodes and edges, preventing duplicates
-      setGeneratedData(prev => {
-        if (!prev || !prev.mindmap) return prev;
-        
-        const existingNodes = prev.mindmap.nodes || [];
-        const existingEdges = prev.mindmap.edges || [];
-        
-        const newNodes = expansionData.nodes || [];
-        const newEdges = expansionData.edges || [];
+      const targetCourseId = activeCourseIdRef.current;
+      const newNodes = Array.isArray(expansionData.nodes) ? expansionData.nodes : [];
+      const newEdges = Array.isArray(expansionData.edges) ? expansionData.edges : [];
 
-        // Filter duplicates by id
+      const mergeMindmap = (prev) => {
+        if (!prev || !prev.mindmap) return prev;
+
+        const existingNodes = Array.isArray(prev.mindmap.nodes) ? prev.mindmap.nodes : [];
+        const existingEdges = Array.isArray(prev.mindmap.edges) ? prev.mindmap.edges : [];
+
         const mergedNodes = [...existingNodes];
         newNodes.forEach(node => {
-          if (!mergedNodes.some(n => n.id === node.id)) {
+          if (node && node.id && !mergedNodes.some(n => n.id === node.id)) {
             mergedNodes.push(node);
           }
         });
 
-        // Filter duplicate edges by source + target
         const mergedEdges = [...existingEdges];
         newEdges.forEach(edge => {
-          if (!mergedEdges.some(e => e.source === edge.source && e.target === edge.target)) {
+          if (edge && edge.source && edge.target && !mergedEdges.some(e => e.source === edge.source && e.target === edge.target)) {
             mergedEdges.push(edge);
           }
         });
@@ -433,7 +463,21 @@ The general chemical equation representing photosynthesis is:
             edges: mergedEdges
           }
         };
-      });
+      };
+
+      if (activeCourseIdRef.current === targetCourseId) {
+        setGeneratedData(mergeMindmap);
+      } else {
+        try {
+          const stored = JSON.parse(localStorage.getItem(`study_generated_data_${targetCourseId}`));
+          const updated = mergeMindmap(stored);
+          if (updated) {
+            safeStorageSet(`study_generated_data_${targetCourseId}`, JSON.stringify(updated));
+          }
+        } catch {
+          // Ignore malformed stored state for background notebook
+        }
+      }
 
       setLoading({
         isGenerating: false,
@@ -471,15 +515,22 @@ The general chemical equation representing photosynthesis is:
     });
     setChatMessages([]);
 
+    const targetCourseId = activeCourseIdRef.current;
+
     if (isDemoMode) {
       setTimeout(() => {
-        setGeneratedData({
+        const demoPackage = {
           mindmap: MOCK_STUDY_PACKAGE.mindmap,
           guide: MOCK_STUDY_PACKAGE.guide,
           flashcards: MOCK_STUDY_PACKAGE.flashcards,
           quiz: MOCK_STUDY_PACKAGE.quiz
-        });
-        setActiveTab('guide');
+        };
+        if (activeCourseIdRef.current === targetCourseId) {
+          setGeneratedData(demoPackage);
+          setActiveTab('guide');
+        } else {
+          safeStorageSet(`study_generated_data_${targetCourseId}`, JSON.stringify(demoPackage));
+        }
         setLoading({
           isGenerating: false,
           taskName: '',
@@ -506,15 +557,19 @@ The general chemical equation representing photosynthesis is:
         throw new Error("Received invalid JSON from study material generator.");
       }
 
-      setGeneratedData({
-        mindmap: packageData.mindmap,
-        guide: packageData.guide,
-        flashcards: packageData.flashcards,
-        quiz: packageData.quiz
-      });
-      
-      // Auto switch to study guide
-      setActiveTab('guide');
+      const nextData = {
+        mindmap: packageData.mindmap ?? null,
+        guide: packageData.guide ?? null,
+        flashcards: packageData.flashcards ?? null,
+        quiz: packageData.quiz ?? null
+      };
+
+      if (activeCourseIdRef.current === targetCourseId) {
+        setGeneratedData(nextData);
+        setActiveTab('guide');
+      } else {
+        safeStorageSet(`study_generated_data_${targetCourseId}`, JSON.stringify(nextData));
+      }
       
       setLoading({
         isGenerating: false,

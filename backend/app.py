@@ -349,7 +349,17 @@ def parse_pdf():
 
     try:
         from pypdf import PdfReader
-        reader = PdfReader(file)
+        from pypdf.errors import FileNotDecryptedError, PdfReadError
+
+        file.stream.seek(0, os.SEEK_END)
+        if file.stream.tell() == 0:
+            return jsonify({"error": "Uploaded PDF file is empty."}), 400
+        file.stream.seek(0)
+
+        reader = PdfReader(file.stream)
+        if reader.is_encrypted and reader.decrypt("") == 0:
+            return jsonify({"error": "This PDF is password-protected and cannot be parsed."}), 422
+
         text_parts = []
         for page in reader.pages:
             extracted = page.extract_text()
@@ -361,6 +371,10 @@ def parse_pdf():
             return jsonify({"error": "No readable text could be extracted from this PDF. It may be scanned or image-only."}), 422
 
         return jsonify({"text": text})
+    except FileNotDecryptedError:
+        return jsonify({"error": "This PDF is password-protected and cannot be parsed."}), 422
+    except PdfReadError:
+        return jsonify({"error": "Invalid or corrupted PDF file."}), 400
     except Exception as e:
         return jsonify({"error": f"Failed to parse PDF: {str(e)}"}), 500
 
@@ -611,7 +625,14 @@ Return ONLY valid structured JSON.
         traceback.print_exc()
         return jsonify({"error": str(e)}), 500
 
+def parse_port(raw_port, default=5000):
+    try:
+        port = int((raw_port or "").strip())
+        return port if 1 <= port <= 65535 else default
+    except ValueError:
+        return default
+
 if __name__ == '__main__':
     debug_mode = os.environ.get("FLASK_DEBUG", "false").strip().lower() in ("1", "true", "yes")
-    port = int(os.environ.get("PORT", "5000"))
+    port = parse_port(os.environ.get("PORT", "5000"))
     app.run(debug=debug_mode, port=port)
